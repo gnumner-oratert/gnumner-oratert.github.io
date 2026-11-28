@@ -10,11 +10,13 @@ verdicts are used (rougher: more false alarms).
 """
 import json, os, re, sys, time
 import requests
+from categories import categorize, CATEGORIES
 
 DAY = sys.argv[1]
 SRC = sys.argv[2:]
 DATA = os.path.join(os.path.dirname(__file__), "..", "data", "days.json")
 KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+VALID_CATS = {c[0] for c in CATEGORIES}
 MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
 MON = {"հունվար": 1, "փետրվար": 2, "մարտ": 3, "ապրիլ": 4, "մայիս": 5, "հունիս": 6, "հուլիս": 7,
        "օգոստոս": 8, "սեպտեմբեր": 9, "հոկտեմբեր": 10, "նոյեմբեր": 11, "դեկտեմբեր": 12}
@@ -97,12 +99,19 @@ def rule_verdict(r):
 
 # ---------- Claude verdict ----------
 PROMPT = """You judge whether an Armenian public procurement technical specification is discriminatory.
-Return ONLY JSON: {"v":"risk|warn|ok|na","note":"one Armenian sentence (empty for plain ok)","subj":"short Armenian subject","cust":"short customer name","items":["≤3 short item names"]}.
+Return ONLY JSON: {"v":"risk|warn|ok|na","note":"one Armenian sentence (empty for plain ok)","subj":"short Armenian subject","cust":"short customer name","items":["≤3 short item names"],
+"sum":"2 short Armenian sentences for a supplier: what exactly is bought, quantity/scale, where and when it must be delivered or done",
+"req":["≤4 short Armenian phrases: the conditions a supplier must check before bidding - delivery term, prepayment/guarantee, licence or certificate, sample, warranty, installation; omit standard boilerplate"],
+"cats":["1-3 category ids from CATS that fit the subject"],
+"tr":{"ru":{"subj":"...","sum":"...","req":["..."],"note":"..."},"en":{"subj":"...","sum":"...","req":["..."],"note":"..."}}}.
+"tr" holds Russian and English translations of subj, sum, req and note (same meaning, empty where the Armenian is empty).
+CATS: __CATS__
+Base sum and req only on the text given; never invent numbers or dates.
 risk = specific brand/model/manufacturer/catalog number/origin required without «կամ համարժեք», mandatory brand list, or spec only one brand can meet.
 warn = restrictive but possibly justified: reagents/spare parts for an existing device, compatibility with existing systems, «ցանկալի» brand, proprietary OS/printer language, brand drug name next to INN, specific software/SaaS.
 ok = nothing found; brands only as examples or with «կամ համարժեք»/«կամ նմանատիպ»; customer's own equipment; standards (ISO, CE, FDA, SAE, API, EAC, hygiene norms); medical eponyms; «առնվազն <model>» performance floor; template column header «ապրանքային նշանը, արտադրողի անվանումը» is NOT evidence.
 na = no specification text available.
-"""
+""".replace("__CATS__", ", ".join(f"{c[0]}={c[1]}" for c in CATEGORIES))
 
 def claude_verdict(r):
     body = dict(kind=r.get("kind"), title=r.get("title"), customer=r.get("cust"), subject=r.get("subj"),
@@ -111,7 +120,7 @@ def claude_verdict(r):
         try:
             res = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
                 "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json=dict(model=MODEL, max_tokens=600, system=PROMPT,
+                json=dict(model=MODEL, max_tokens=2000, system=PROMPT,
                           messages=[{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]))
             res.raise_for_status()
             txt = res.json()["content"][0]["text"]
@@ -132,16 +141,30 @@ def main():
     for r in recs:
         kind = r.get("kind", "gnanshum"); counters[kind] += 1
         v, note = rule_verdict(r)
+        ai_sum, ai_req, ai_cats, ai_tr = "", [], [], {}
         subj, cust, items = subj_of(r), short_cust(r.get("cust") or ""), items_of(r)
         if KEY and r.get("spec_len"):
             j = claude_verdict(r)
             if j:
                 v, note = j["v"], j.get("note", "")
                 subj = j.get("subj") or subj; cust = j.get("cust") or cust; items = j.get("items") or items
+                ai_sum = norm(j.get("sum"))[:400]
+                ai_req = [norm(x)[:120] for x in (j.get("req") or []) if norm(x)][:4]
+                ai_cats = [c for c in (j.get("cats") or []) if c in VALID_CATS][:3]
+                for L in ("ru", "en"):   # translations for subscribers who chose Russian or English alerts
+                    t = (j.get("tr") or {}).get(L) or {}
+                    if isinstance(t, dict):
+                        ai_tr[L] = dict(subj=norm(t.get("subj"))[:200], sum=norm(t.get("sum"))[:500], note=norm(t.get("note"))[:300],
+                                        req=[norm(x)[:140] for x in (t.get("req") or []) if norm(x)][:4])
         ea = r.get("ea") or {}
-        out.append(dict(k=counters[kind], kind=kind, code=norm(r.get("code"))[:60] or "—", cust=cust or "—", subj=subj,
+        head = " ".join([subj, re.sub(r"[«\"“][^»\"”]*[»\"”]", " ", r.get("title", "")), " ".join(items), " ".join(r.get("items", []))])  # quoted parts are usually customer names
+        cats = categorize(head, (r.get("spec") or "")[:3000])
+        if ai_cats:  # AI categories first, rules add what AI missed
+            cats = list(dict.fromkeys(ai_cats + [c for c in cats if c != "other"]))
+        out.append(dict(k=counters[kind], cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or "—", cust=cust or "—", subj=subj,
                         appr=appr_date(r.get("appr")), items=items[:3], v=v, note=note, pub=r.get("pub", ""),
-                        dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href")))
+                        dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
+                        **{f"{k}_{L}": v2 for L, d in ai_tr.items() for k, v2 in d.items() if v2}))
     data = json.load(open(DATA)) if os.path.exists(DATA) else {"days": []}
     old = next((d for d in data["days"] if d["date"] == DAY), None)
     if os.environ.get("BACKFILL") and old and len(old["tenders"]) >= len(out):
