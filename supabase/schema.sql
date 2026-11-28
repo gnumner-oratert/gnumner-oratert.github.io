@@ -278,7 +278,6 @@ revoke all on function public.unlink_telegram() from anon;
 revoke all on function public.set_partners(text[]) from anon;
 revoke all on function public.track_notice(text, text, text, text, text) from anon;
 revoke all on function public.untrack_notice(bigint) from anon;
-revoke all on function public.upsert_client(bigint, text, text, text[], text[]) from anon;
 revoke all on function public.delete_client(bigint) from anon;
 revoke all on function public.admin_set_plan(uuid, text) from anon;
 
@@ -358,6 +357,138 @@ begin
   update public.contact_messages set done = p_done where id = p_id;
 end $$;
 revoke all on function public.admin_contact_done(bigint, boolean) from anon;
+
+
+-- =====================================================================
+-- v4: tax ID check against e-register.moj.am, one trial per ՀՎՀՀ / phone / e-mail,
+--     launch price for the first subscribers, consultant: client e-mail copies and partners
+-- =====================================================================
+alter table public.subscribers add column if not exists tin_status text not null default 'pending';   -- pending|ok|mismatch|notfound|manual
+alter table public.subscribers add column if not exists registry_name text not null default '';       -- name in the state register
+alter table public.subscribers add column if not exists tin_checked_at timestamptz;
+alter table public.subscribers add column if not exists dup_of text not null default '';              -- why no trial: tin|phone|email
+alter table public.subscribers add column if not exists launch boolean not null default false;        -- launch price for 12 months
+alter table public.subscribers add column if not exists launch_until date;
+alter table public.clients add column if not exists email text not null default '';
+alter table public.clients add column if not exists send_copy boolean not null default false;         -- send the client their own alert
+alter table public.clients add column if not exists partners text[] not null default '{}';
+
+create or replace function public.norm_phone(p text) returns text language sql immutable as $$
+  select right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 8)
+$$;
+create or replace function public.norm_email(p text) returns text language sql immutable as $$
+  select case when split_part(lower(p), '@', 2) in ('gmail.com', 'googlemail.com')
+              then replace(split_part(split_part(lower(p), '@', 1), '+', 1), '.', '') || '@gmail.com'
+              else split_part(lower(p), '+', 1) || case when position('+' in lower(p)) > 0 then '@' || split_part(lower(p), '@', 2) else '' end
+         end
+$$;
+
+create or replace function public.launch_seats_left() returns integer
+language sql stable security definer set search_path = public as $$
+  select greatest(0, 50 - (select count(*) from public.subscribers where launch))::int
+$$;
+grant execute on function public.launch_seats_left() to anon, authenticated;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_tin text := left(regexp_replace(coalesce(m->>'tin', ''), '\D', '', 'g'), 20);
+  v_phone text := left(coalesce(m->>'phone', ''), 40);
+  v_dup text := '';
+  v_launch boolean;
+begin
+  if v_tin <> '' and exists (select 1 from public.subscribers where tin = v_tin) then v_dup := 'tin';
+  elsif length(public.norm_phone(v_phone)) = 8 and exists (select 1 from public.subscribers where public.norm_phone(phone) = public.norm_phone(v_phone)) then v_dup := 'phone';
+  elsif exists (select 1 from public.subscribers where public.norm_email(email) = public.norm_email(new.email)) then v_dup := 'email';
+  end if;
+  v_launch := v_dup = '' and (select count(*) from public.subscribers where launch) < 50;
+  insert into public.subscribers (id, email, company, tin, phone, categories, kinds, plan, lang, dup_of, trial_until, launch, launch_until)
+  values (
+    new.id, new.email,
+    left(coalesce(m->>'company', ''), 200), v_tin, v_phone,
+    coalesce(array(select jsonb_array_elements_text(m->'categories')), '{}'),
+    coalesce(nullif(array(select jsonb_array_elements_text(m->'kinds')), '{}'), '{gnanshum,bac,achurd}'),
+    case when m->>'plan' in ('year', 'consult') then m->>'plan' else 'month' end,
+    case when m->>'lang' in ('ru', 'en') then m->>'lang' else 'hy' end,
+    v_dup,
+    case when v_dup = '' then current_date + 14 else current_date - 1 end,   -- a repeat sign-up gets no free trial
+    v_launch,
+    case when v_launch then current_date + 365 end
+  ) on conflict (id) do nothing;
+  return new;
+end $$;
+
+-- a changed ՀՎՀՀ is checked again
+create or replace function public.update_my_prefs(
+  p_company text, p_tin text, p_phone text, p_categories text[], p_kinds text[], p_only_flagged boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_tin text := left(regexp_replace(coalesce(p_tin, ''), '\D', '', 'g'), 20);
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if length(public.norm_phone(p_phone)) < 8 then raise exception 'phone required'; end if;
+  update public.subscribers set
+    company = left(coalesce(p_company, ''), 200),
+    tin_status = case when tin <> v_tin then 'pending' else tin_status end,
+    tin = v_tin,
+    phone = left(coalesce(p_phone, ''), 40),
+    categories = coalesce(p_categories, '{}'),
+    kinds = coalesce(nullif(p_kinds, '{}'), '{gnanshum,bac,achurd}'),
+    only_flagged = coalesce(p_only_flagged, false)
+  where id = auth.uid();
+end $$;
+
+create or replace function public.admin_set_tin_status(p_subscriber uuid, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  if p_status not in ('pending','ok','mismatch','notfound','manual') then raise exception 'bad status'; end if;
+  update public.subscribers set tin_status = p_status, tin_checked_at = now() where id = p_subscriber;
+end $$;
+
+-- admin can grant a trial to a repeat sign-up (e.g. a new branch of the same group)
+create or replace function public.admin_grant_trial(p_subscriber uuid, p_days integer)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  update public.subscribers set trial_until = current_date + greatest(1, least(p_days, 60)), dup_of = '', status = 'trial'
+  where id = p_subscriber;
+end $$;
+
+drop function if exists public.upsert_client(bigint, text, text, text[], text[]);
+create or replace function public.upsert_client(p_id bigint, p_company text, p_tin text, p_categories text[], p_kinds text[],
+                                                p_email text default '', p_send_copy boolean default false, p_partners text[] default '{}')
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint;
+begin
+  if (select plan from public.subscribers where id = auth.uid()) <> 'consult' then raise exception 'consultant plan only'; end if;
+  if coalesce(p_send_copy, false) and coalesce(p_email, '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'client email required'; end if;
+  if p_id is null then
+    if (select count(*) from public.clients where owner = auth.uid()) >= 15 then raise exception 'client limit reached'; end if;
+    insert into public.clients (owner, company, tin, categories, kinds, email, send_copy, partners)
+    values (auth.uid(), left(p_company,200), left(coalesce(p_tin,''),20), coalesce(p_categories,'{}'),
+            coalesce(nullif(p_kinds,'{}'),'{gnanshum,bac,achurd}'), left(lower(coalesce(p_email,'')),200), coalesce(p_send_copy,false),
+            coalesce((select array_agg(x) from unnest(p_partners) x where x ~ '^\d{8}$'), '{}'))
+    returning id into v_id;
+  else
+    update public.clients set company = left(p_company,200), tin = left(coalesce(p_tin,''),20),
+      categories = coalesce(p_categories,'{}'), kinds = coalesce(nullif(p_kinds,'{}'),'{gnanshum,bac,achurd}'),
+      email = left(lower(coalesce(p_email,'')),200), send_copy = coalesce(p_send_copy,false),
+      partners = coalesce((select array_agg(x) from unnest(p_partners) x where x ~ '^\d{8}$'), '{}')
+    where id = p_id and owner = auth.uid() returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
+revoke all on function public.admin_set_tin_status(uuid, text) from anon;
+revoke all on function public.admin_grant_trial(uuid, integer) from anon;
+revoke all on function public.upsert_client(bigint, text, text, text[], text[], text, boolean, text[]) from anon;
+
+-- ---------- table privileges (needed when "Grant API access to new tables automatically" is off) ----------
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.subscribers, public.payments, public.sends, public.tracked, public.clients, public.contact_messages, public.admins to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- ---------- make yourself admin (after you sign up on the site) ----------
 -- insert into public.admins (user_id) select id from auth.users where email = 'YOUR@EMAIL';
