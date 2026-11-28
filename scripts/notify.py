@@ -34,6 +34,7 @@ BRAND = os.environ.get("BRAND", "") or "Tender Intelligence"
 LOCAL = os.environ.get("SUBSCRIBERS_JSON", "")
 DRY = bool(os.environ.get("DRY_RUN")) or bool(LOCAL)
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
+REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
 INK, MUTE, RULE, BG = "#14213d", "#4a5672", "#d5dce6", "#f2f5f8"
@@ -120,7 +121,23 @@ T = {
  "tin": {"hy": "ՀՎՀՀ", "ru": "ИНН", "en": "tax ID"},
  "bl_short": {"hy": "Սև ցուցակ", "ru": "Чёрный список", "en": "Blacklist"},
  "prev": {"hy": "նախորդը՝", "ru": "прошлая:", "en": "last:"},
+ "copy_foot": {"hy": "Այս ծանուցումը ձեզ համար պատրաստել է {c}-ն ({b} ծառայության միջոցով)։ Հարցերի կամ դադարեցնելու համար պատասխանեք այս նամակին։",
+               "ru": "Это уведомление подготовила для вас компания {c} (через сервис {b}). Чтобы задать вопрос или отписаться, ответьте на это письмо.",
+               "en": "This alert was prepared for you by {c} (via {b}). Reply to this e-mail with questions or to stop receiving it."},
+ "partner_of": {"hy": "{c}-ի գործընկեր՝ ", "ru": "Партнёр {c}: ", "en": "{c} partner: "},
+ "rep_subject": {"hy": "Ամսական հաշվետվություն՝ {m}", "ru": "Ежемесячный отчёт: {m}", "en": "Monthly report: {m}"},
+ "rep_h1": {"hy": "{m}՝ գնումներ ձեր ոլորտներում", "ru": "{m}: закупки в ваших отраслях", "en": "{m}: tenders in your industries"},
+ "rep_cols": {"hy": ["Ընկերություն", "Հայտարարություններ", "Խտրական բնութագրով", "Ամենաակտիվ պատվիրատուները"],
+              "ru": ["Компания", "Объявлений", "С дискриминационным ТЗ", "Самые активные заказчики"],
+              "en": ["Company", "Notices", "With biased spec", "Most active buyers"]},
+ "rep_note": {"hy": "Հաշվարկը՝ gnumner.minfin.am-ի հայտարարություններից՝ ըստ յուրաքանչյուր ընկերության ոլորտների։",
+              "ru": "Подсчёт по объявлениям gnumner.minfin.am с учётом отраслей каждой компании.",
+              "en": "Counted from gnumner.minfin.am notices using each company's industries."},
+ "you": {"hy": "Ձեր ընկերությունը", "ru": "Ваша компания", "en": "Your company"},
 }
+MON_NOM = {"hy": ["Հունվար", "Փետրվար", "Մարտ", "Ապրիլ", "Մայիս", "Հունիս", "Հուլիս", "Օգոստոս", "Սեպտեմբեր", "Հոկտեմբեր", "Նոյեմբեր", "Դեկտեմբեր"],
+           "ru": ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
+           "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]}
 
 
 def tr(key, lang, **kw):
@@ -187,7 +204,8 @@ def effective(s):
     t = str(TODAY)
     if s.get("status") == "paused": return "paused"
     if s.get("paid_until") and s["paid_until"] >= t: return "active"
-    if not s.get("paid_until") and (s.get("trial_until") or "") >= t: return "trial"
+    if not s.get("paid_until") and (s.get("trial_until") or "") >= t:
+        return "blocked" if s.get("tin_status") == "notfound" else "trial"   # ՀՎՀՀ not in the state register
     return "expired"
 
 
@@ -234,9 +252,11 @@ def track_link(t, lang="hy"):
                                                     "k": t.get("cust", ""), "d": t.get("dl", "")})
 
 
-def letter_link(t, lang="hy"):
-    return f"{site(lang)}/letter.html?" + urlencode({"u": t.get("url", ""), "c": t.get("code", ""), "s": t.get("subj", ""),
-                                                     "k": t.get("cust", ""), "d": t.get("dl", ""), "n": t.get("note", "")})
+def letter_link(t, lang="hy", who=None):
+    q = {"u": t.get("url", ""), "c": t.get("code", ""), "s": t.get("subj", ""), "k": t.get("cust", ""), "d": t.get("dl", ""), "n": t.get("note", "")}
+    if who:   # consultant: prefill the client's company and tax ID
+        q.update({"co": who.get("company", ""), "tin": who.get("tin", "")})
+    return f"{site(lang)}/letter.html?" + urlencode(q)
 
 
 def partner_alerts(s, bl, lang="hy"):
@@ -266,13 +286,13 @@ def verdict(t, lang):
     return None
 
 
-def notice_html(t, cats_shown, prices, lang="hy"):
+def notice_html(t, cats_shown, prices, lang="hy", who=None):
     badge = ""
     vd = verdict(t, lang)
     if vd:
         lbl, col = vd
         badge = (f'<div style="margin-top:6px;font-size:13px;color:{col}"><b>{lbl}.</b> {e(t.get(f"note_{lang}") or t.get("note"))} '
-                 f'<a href="{e(letter_link(t, lang))}" style="color:{col}">{tr("letter", lang)}</a></div>')
+                 f'<a href="{e(letter_link(t, lang, who))}" style="color:{col}">{tr("letter", lang)}</a></div>')
     ai = ""
     if summary(t, lang): ai += f'<div style="margin-top:6px;font-size:14px;line-height:1.45">{e(summary(t, lang))}</div>'
     if reqs(t, lang): ai += f'<div style="margin-top:4px;font-size:13px;color:{MUTE}">{tr("check", lang)} ' + " · ".join(e(x) for x in reqs(t, lang)) + "</div>"
@@ -298,8 +318,9 @@ def section(title, inner):
     return f'<h2 style="font-size:17px;margin:26px 0 6px;color:{INK}">{e(title)}</h2>{inner}'
 
 
-def render(s, state, groups, reminders, alerts, soon):
-    """groups: [(label or '', items, categories of that profile)]"""
+def render(s, state, groups, reminders, alerts, soon, copy_by=None):
+    """groups: [(label or '', items, categories of that profile, client row or None)].
+    copy_by: consultant's company name when this is the copy sent to the client itself."""
     lang = lang_of(s)
     n = sum(len(g[1]) for g in groups)
     parts, subj_bits = [], []
@@ -312,9 +333,9 @@ def render(s, state, groups, reminders, alerts, soon):
         subj_bits.append(tr("partner_bl", lang))
         rows = "".join(f'<li style="margin:4px 0">{e(a)}</li>' for a in alerts)
         parts.append(section(tr("partners_h", lang), f'<ul style="padding-left:18px;margin:0;color:#c8321e">{rows}</ul>'))
-    for label, items, cats in groups:
+    for label, items, cats, who in groups:
         if not items: continue
-        rows = "".join(notice_html(t, ", ".join(cat_name(c, lang) for c in t["cats"] if c in cats), past_prices(t), lang) for t in items)
+        rows = "".join(notice_html(t, ", ".join(cat_name(c, lang) for c in t["cats"] if c in cats), past_prices(t), lang, who) for t in items)
         parts.append(section(f"{label} ({len(items)})" if label else f"{tr('new', lang)} ({len(items)})",
                              f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>'))
     if n: subj_bits.insert(0, tr("n_new", lang, n=n))
@@ -326,12 +347,12 @@ def render(s, state, groups, reminders, alerts, soon):
         subj_bits.append(tr("soon_s", lang))
     if not parts: return None
     subject = tr("subject", lang, d=fmt_day(DAY, lang)) + " · " + ", ".join(subj_bits)
-    unsub = f"{site(lang)}/unsub.html?t={s['unsub_token']}"
+    unsub = f"{site(lang)}/unsub.html?t={s['unsub_token']}" if not copy_by else f"mailto:{s.get('reply_to', '')}?subject=unsubscribe"
     acc = f"{site(lang)}/account.html"
     end = s.get("paid_until") if state == "active" else s.get("trial_until")
     left = (dt.date.fromisoformat(end) - TODAY).days if end else 99
     remind = ""
-    if left <= 3:
+    if left <= 3 and not copy_by:
         what = tr("trial_ends", lang) if state == "trial" else tr("sub_ends", lang)
         remind = (f'<p style="margin:0 0 18px;padding:12px 14px;border:1px solid #c8321e;border-radius:8px">'
                   + tr("ends", lang, what=what, d=fmt_on(end, lang), acc=acc) + '</p>')
@@ -344,19 +365,19 @@ def render(s, state, groups, reminders, alerts, soon):
 <h1 style="font-size:22px;margin:0 0 6px">{tr('h1', lang, d=fmt_day(DAY, lang), n=n)}</h1>
 <p style="margin:0 0 6px;color:{MUTE}">{e(s.get('company'))}</p>
 {remind}{''.join(parts)}
-<p style="font-size:13px;color:{MUTE};margin-top:22px">{tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)}</p>
+<p style="font-size:13px;color:{MUTE};margin-top:22px">{e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)}</p>
 <p style="font-size:12px;color:{MUTE}">{tr('src', lang, dis=dis)}{(' ' + orig) if orig else ''}</p>
 </div></body></html>"""
     text = [subject, ""]
     for r in reminders: text.append(f"{tr('tomorrow', lang)}: {r['subj']} — {r['dl']} {r['url']}")
     for a in alerts: text.append(f"{tr('bl_short', lang)}: " + a)
-    for label, items, _ in groups:
+    for label, items, *_ in groups:
         if label and items: text += ["", label]
         for t in items:
             text += [f"- {t.get('subj')} — {t.get('cust')}",
                      f"  {tr('kind', lang).get(t.get('kind'), '')} {t.get('code')}, {tr('dl', lang)} {t.get('dl') or '—'}",
                      *([f"  {summary(t, lang)}"] if summary(t, lang) else []), f"  {t.get('url')}", ""]
-    text += ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]
+    text += ["", tr('copy_foot', lang, c=copy_by, b=BRAND)] if copy_by else ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]
     return subject, body, "\n".join(text), unsub
 
 
@@ -366,7 +387,7 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy"):
         blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
     if alerts:
         blocks.append(f"<b>{tr('bl_short', lang)}</b>\n" + "\n".join("• " + e(a) for a in alerts))
-    for label, items, _ in groups:
+    for label, items, *_ in groups:
         for t in items:
             flag = "🔴 " if t.get("v") == "risk" else ("🟡 " if t.get("v") == "warn" else "")
             line = (f'{flag}<a href="{e(t.get("url"))}">{e(t.get("subj"))}</a>\n{e(t.get("cust"))}\n'
@@ -388,14 +409,56 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy"):
     return msgs
 
 
+def month_notices():
+    """Notices of the previous calendar month that are still in data/days.json (it keeps ~30 days)."""
+    first = TODAY.replace(day=1); prev_last = first - dt.timedelta(days=1); prev_first = prev_last.replace(day=1)
+    data = json.load(open(os.path.join(HERE, "..", "data", "days.json"), encoding="utf8"))
+    out = []
+    for d in data["days"]:
+        if str(prev_first) <= d["date"] <= str(prev_last):
+            for t in d["tenders"]:
+                t["cats"] = categorize_record(t); out.append(t)
+    return out, prev_first
+
+
+def report(s, profiles, notices, month, copy_by=None):
+    """profiles: [(label, profile dict)] -> (subject, html, text)"""
+    lang = lang_of(s)
+    m = f"{MON_NOM[lang][month.month - 1]} {month.year}"
+    rows, text = [], [tr("rep_subject", lang, m=m), ""]
+    for label, prof in profiles:
+        items = matches(prof, notices)
+        flagged = sum(1 for t in items if t.get("v") == "risk")
+        buyers = {}
+        for t in items: buyers[t.get("cust") or "—"] = buyers.get(t.get("cust") or "—", 0) + 1
+        top = ", ".join(f"{b} ({n})" for b, n in sorted(buyers.items(), key=lambda x: -x[1])[:3]) or "—"
+        rows.append(f'<tr><td style="padding:8px;border-bottom:1px solid {RULE}"><b>{e(label)}</b></td>'
+                    f'<td style="padding:8px;border-bottom:1px solid {RULE};text-align:right">{len(items)}</td>'
+                    f'<td style="padding:8px;border-bottom:1px solid {RULE};text-align:right;color:#c8321e">{flagged}</td>'
+                    f'<td style="padding:8px;border-bottom:1px solid {RULE};font-size:13px">{e(top)}</td></tr>')
+        text.append(f"{label}: {len(items)} / {flagged} — {top}")
+    cols = tr("rep_cols", lang)
+    head = "".join(f'<th style="text-align:left;padding:8px;font-size:12px;color:{MUTE}">{c}</th>' for c in cols)
+    foot = e(tr("copy_foot", lang, c=copy_by, b=BRAND)) if copy_by else tr("rep_note", lang)
+    body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
+<div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
+<div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
+<h1 style="font-size:22px;margin:0 0 14px">{e(tr('rep_h1', lang, m=m))}</h1>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff;border:1px solid {RULE}"><tr>{head}</tr>{''.join(rows)}</table>
+<p style="font-size:12px;color:{MUTE};margin-top:16px">{foot}</p></div></body></html>"""
+    return tr("rep_subject", lang, m=m), body, "\n".join(text)
+
+
 # ---------- sending ----------
-def send_mail(to, subject, body, text, unsub):
+def send_mail(to, subject, body, text, unsub, sender_name=None, reply_to=None):
     m = re.match(r"\s*(.*?)\s*<([^>]+)>", MAIL_FROM)
     sender = {"name": m.group(1), "email": m.group(2)} if m else {"email": MAIL_FROM}
+    if sender_name: sender["name"] = sender_name[:70]
+    msg = {"sender": sender, "to": [{"email": to}], "subject": subject, "htmlContent": body, "textContent": text,
+           "headers": {"List-Unsubscribe": f"<{unsub}>"}}
+    if reply_to: msg["replyTo"] = {"email": reply_to}
     for i in range(3):
-        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"},
-                          json={"sender": sender, "to": [{"email": to}], "subject": subject, "htmlContent": body, "textContent": text,
-                                "headers": {"List-Unsubscribe": f"<{unsub}>"}})
+        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"}, json=msg)
         if r.status_code < 300: return True
         print("brevo", r.status_code, r.text[:200], file=sys.stderr); time.sleep(5 * (i + 1))
     return False
@@ -417,35 +480,66 @@ def main():
     notices = day_notices()
     subs, clients, tracked, sent = load()
     bl, soon = public_json("blacklist.json"), public_json("soon.json")
+    month, month_start = month_notices() if REPORT_DAY else ([], None)
     os.makedirs("out_mail", exist_ok=True)
-    stats = dict(mail=0, telegram=0, empty=0, inactive=0, already=0, failed=0)
+    stats = dict(mail=0, telegram=0, client_copies=0, reports=0, empty=0, inactive=0, already=0, failed=0)
+
+    def deliver(to, subject, body, text, unsub, tag, **kw):
+        if DRY:
+            open(os.path.join("out_mail", f"{tag}.html"), "w", encoding="utf8").write(body)
+            print("DRY", tag, to, subject); return True
+        return send_mail(to, subject, body, text, unsub, **kw) if BREVO else False
+
     for s in subs:
         state = effective(s)
-        if state in ("paused", "expired"): stats["inactive"] += 1; continue
+        if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; continue
         if s["id"] in sent: stats["already"] += 1; continue
-        groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []))]
-        if s.get("plan") == "consult":
-            for c in [c for c in clients if c["owner"] == s["id"]]:
-                label = f"{c['company']} ({tr('tin', lang_of(s))} {c['tin']})" if c.get("tin") else c["company"]
-                groups.append((label, matches(c, notices), set(c.get("categories") or [])))
+        lang = lang_of(s)
+        mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") == "consult" else []
+        groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []), None)]
+        for c in mine:
+            label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
+            groups.append((label, matches(c, notices), set(c.get("categories") or []), c))
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
-        alerts = partner_alerts(s, bl, lang_of(s))
+        alerts = partner_alerts(s, bl, lang)
+        for c in mine:
+            alerts += [tr("partner_of", lang, c=c["company"]) + a for a in partner_alerts(c, bl, lang)]
         sn = soon_for(set().union(*[g[2] for g in groups]), soon)
+
+        # monthly report for consultants (1st of the month)
+        if REPORT_DAY and mine and month:
+            profiles = [(s.get("company") or tr("you", lang), s)] + [(c["company"], c) for c in mine]
+            subj, body, text = report(s, profiles, month, month_start)
+            if s.get("email_on", True) and deliver(s["email"], subj, body, text, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.report"):
+                stats["reports"] += 1
+            for c in mine:
+                if c.get("send_copy") and c.get("email"):
+                    subj, body, text = report(s, [(c["company"], c)], month, month_start, copy_by=s.get("company"))
+                    deliver(c["email"], subj, body, text, f"mailto:{s['email']}?subject=unsubscribe", f"{s['id']}.report.{c['id']}",
+                            sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
+
         r = render(s, state, groups, rem, alerts, sn)
         if not r: stats["empty"] += 1; continue
         subject, body, text, unsub = r
         n = sum(len(g[1]) for g in groups)
-        if DRY:
-            open(os.path.join("out_mail", f"{s['id']}.html"), "w", encoding="utf8").write(body)
-            if s.get("telegram_chat_id"):
-                open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write(
-                    "\n---\n".join(telegram_messages(groups, rem, alerts, sn, lang_of(s))))
-            print("DRY", lang_of(s), s["email"], subject); stats["mail"] += 1; continue
         ok = True
-        if s.get("email_on", True) and BREVO:
-            ok = send_mail(s["email"], subject, body, text, unsub); stats["mail"] += ok
-        if s.get("telegram_chat_id") and TG:
-            ok = send_tg(s["telegram_chat_id"], telegram_messages(groups, rem, alerts, sn, lang_of(s))) and ok; stats["telegram"] += 1
+        if s.get("email_on", True):
+            ok = deliver(s["email"], subject, body, text, unsub, s["id"]); stats["mail"] += ok
+        if s.get("telegram_chat_id"):
+            msgs = telegram_messages(groups, rem, alerts, sn, lang)
+            if DRY:
+                open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
+            elif TG:
+                ok = send_tg(s["telegram_chat_id"], msgs) and ok; stats["telegram"] += 1
+        # consultant: each client that asked for it gets their own copy, from the consultant
+        for (label, items, cats, c) in groups[1:]:
+            if not (items and c.get("send_copy") and c.get("email")): continue
+            cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "paid_until": "2999-12-31"}
+            cr = render(cs, "active", [("", items, cats, c)], [], partner_alerts(c, bl, lang), [], copy_by=s.get("company") or BRAND)
+            if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
+                              sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
+                stats["client_copies"] += 1
+        if DRY: continue
         if ok:
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": n})
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
@@ -454,7 +548,6 @@ def main():
         time.sleep(0.3)
     print("notify", DAY, len(notices), "notices", stats)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

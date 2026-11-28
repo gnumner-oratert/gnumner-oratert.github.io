@@ -17,7 +17,7 @@ SRC = sys.argv[2:]
 DATA = os.path.join(os.path.dirname(__file__), "..", "data", "days.json")
 KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 VALID_CATS = {c[0] for c in CATEGORIES}
-MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"   # cheapest; set CLAUDE_MODEL to change
 MON = {"հունվար": 1, "փետրվար": 2, "մարտ": 3, "ապրիլ": 4, "մայիս": 5, "հունիս": 6, "հուլիս": 7,
        "օգոստոս": 8, "սեպտեմբեր": 9, "հոկտեմբեր": 10, "նոյեմբեր": 11, "դեկտեմբեր": 12}
 
