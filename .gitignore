@@ -1,3 +1,4 @@
 out_*/
 log_*.txt
 __pycache__/
+out_mail/

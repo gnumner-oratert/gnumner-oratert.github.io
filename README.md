@@ -9,3 +9,6 @@
 - `scripts/classify.py` — գնահատում է բնութագրերը (Claude API-ով կամ կանոններով) և թարմացնում `data/days.json`-ը (վերջին 30 օր)
 - `scripts/build.py` — `data/days.json` + `scripts/template.html` → `site/index.html`
 - `.github/workflows/daily.yml` — ամենօրյա գործարկում
+
+## Էլ. ծանուցումներ (backend)
+Լենդինգն առանձին կայք է։ Այստեղ՝ `scripts/categories.py`, `scripts/notify.py`, `supabase/schema.sql`. մանրամասները՝ `SETUP.md`։
