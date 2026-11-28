@@ -1,0 +1,34 @@
+name: Prices backfill
+
+# One-off: collect older finished e-auctions (about 30 per listing page; page 1 = newest).
+# Example: from 41 to 400 covers roughly the last 12 months.
+on:
+  workflow_dispatch:
+    inputs:
+      from_page: {description: "First listing page", required: true, default: "41"}
+      to_page:   {description: "Last listing page", required: true, default: "400"}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get install -y -q poppler-utils && pip install requests beautifulsoup4 openpyxl
+      - run: cd scripts && timeout 320m python3 prices.py backfill ${{ github.event.inputs.from_page }} ${{ github.event.inputs.to_page }} || true
+      - run: cd scripts && python3 prices.py publish
+      - name: Commit
+        run: |
+          git config user.name "digest-bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add data/prices site/data
+          git diff --cached --quiet || (git commit -m "Prices backfill ${{ github.event.inputs.from_page }}-${{ github.event.inputs.to_page }}" && git pull --rebase && git push)

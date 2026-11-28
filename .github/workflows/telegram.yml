@@ -1,0 +1,19 @@
+name: Telegram link
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes: connect chats that pressed Start
+  workflow_dispatch:
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests && python3 scripts/tg_link.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BRAND: ${{ vars.BRAND }}

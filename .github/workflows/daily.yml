@@ -9,6 +9,10 @@ on:
       date:
         description: "Date YYYY-MM-DD (empty = today, Yerevan time)"
         required: false
+      notify:
+        description: "Send subscriber e-mails for this date (yes/no)"
+        required: false
+        default: "no"
 
 permissions:
   contents: write
@@ -36,10 +40,10 @@ jobs:
       - name: Install tools
         run: |
           for i in 1 2 3; do
-            sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools catdoc && break
+            sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools catdoc poppler-utils && break
             echo "apt attempt $i failed, retrying"; sleep 20
           done
-          for i in 1 2 3; do pip install requests beautifulsoup4 xlrd && break; sleep 15; done
+          for i in 1 2 3; do pip install requests beautifulsoup4 xlrd openpyxl && break; sleep 15; done
 
       - name: Pick date
         run: |
@@ -69,6 +73,16 @@ jobs:
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
         run: python3 scripts/classify.py "$DAY" out_g/tenders.json out_b/tenders.json out_a/tenders.json
 
+      - name: Blacklist and past prices
+        # morning run only: refresh blacklist, store newly finished e-auctions, publish data for the landing tools
+        if: env.BACKFILL == '1' || github.event.inputs.notify == 'yes'
+        continue-on-error: true
+        run: |
+          cd scripts
+          python3 blacklist.py
+          timeout 40m python3 prices.py update 40
+          python3 prices.py publish
+
       - name: Build page
         run: |
           python3 scripts/build.py
@@ -78,8 +92,22 @@ jobs:
         run: |
           git config user.name "digest-bot"
           git config user.email "digest-bot@users.noreply.github.com"
-          git add data/ site/index.html
+          git add data/ site/index.html site/data/
           git diff --cached --quiet && echo "no changes" || (git commit -m "Digest $DAY" && git push)
+
+      - name: Notify subscribers
+        # morning run (07:41) sends yesterday's notices; manual run with notify=yes sends the chosen date
+        if: env.BACKFILL == '1' || github.event.inputs.notify == 'yes'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+        run: cd scripts && python3 notify.py "$DAY"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
