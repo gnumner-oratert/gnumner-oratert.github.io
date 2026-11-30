@@ -8,11 +8,12 @@ Usage: python3 notify.py [YYYY-MM-DD]     (default: yesterday, Yerevan time)
 Environment:
   SUPABASE_URL, SUPABASE_SERVICE_KEY   subscribers (service_role key: server-side only!)
   BREVO_API_KEY                        e-mail (brevo.com)
-  MAIL_FROM                            "Tender Intelligence <info@yourdomain.am>" (sender verified in Brevo)
+  MAIL_FROM                            "GnumnerAI <info@yourdomain.am>" (sender verified in Brevo)
   TELEGRAM_BOT_TOKEN                   Telegram bot (optional)
   SITE_URL                             address of the landing; Russian and English pages live in /ru and /en
-  BRAND                                brand name in the header (default Tender Intelligence)
+  BRAND                                brand name in the header (default GnumnerAI)
   DRY_RUN=1                            do not send, write previews to out_mail/
+  FORCE_WEEKLY=1                       send the Sunday recap today (testing)
   SUBSCRIBERS_JSON=path                read subscribers (and optional "clients", "tracked") from a local file (testing)
 """
 import datetime as dt, html, json, os, re, sys, time
@@ -28,13 +29,15 @@ SB = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SKEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 BREVO = os.environ.get("BREVO_API_KEY", "")
 TG = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-MAIL_FROM = os.environ.get("MAIL_FROM", "") or "Tender Intelligence <noreply@example.com>"
+MAIL_FROM = os.environ.get("MAIL_FROM", "") or "GnumnerAI <noreply@example.com>"
 SITE = (os.environ.get("SITE_URL", "") or "https://example.am").rstrip("/")
-BRAND = os.environ.get("BRAND", "") or "Tender Intelligence"
+BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 LOCAL = os.environ.get("SUBSCRIBERS_JSON", "")
 DRY = bool(os.environ.get("DRY_RUN")) or bool(LOCAL)
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
 REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
+WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday recap of the previous Sunday..Saturday
+WATCH = ("watch", "watch_org")                                         # Monitoring plans: flagged notices only, all industries
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
 INK, MUTE, RULE, BG = "#14213d", "#4a5672", "#d5dce6", "#f2f5f8"
@@ -134,6 +137,35 @@ T = {
               "ru": "Подсчёт по объявлениям gnumner.minfin.am с учётом отраслей каждой компании.",
               "en": "Counted from gnumner.minfin.am notices using each company's industries."},
  "you": {"hy": "Ձեր ընկերությունը", "ru": "Ваша компания", "en": "Your company"},
+ # Monitoring plans: cautious wording, the flag is an automatic assessment
+ "w_risk": {"hy": "Հնարավոր սահմանափակող պահանջ", "ru": "Возможно ограничивающее требование", "en": "Possibly restrictive requirement"},
+ "w_warn": {"hy": "Ուշադրություն պահանջող պայման", "ru": "Условие, требующее внимания", "en": "Condition worth a closer look"},
+ "w_new": {"hy": "Նշված հայտարարություններ", "ru": "Отмеченные объявления", "en": "Flagged notices"},
+ "w_dis": {"hy": "Նշումը ավտոմատ (AI) գնահատական է, ոչ թե իրավական եզրակացություն կամ խախտման փաստ։ Հրապարակելուց կամ բողոքարկելուց առաջ ստուգեք հրավերի բնօրինակը։",
+           "ru": "Пометка — автоматическая (ИИ) оценка, а не юридическое заключение или факт нарушения. Перед публикацией или обжалованием сверьтесь с оригиналом приглашения.",
+           "en": "The flag is an automatic (AI) assessment, not a legal opinion or a finding of a violation. Check the original invitation before publishing or appealing."},
+ "w_arch": {"hy": "Ամբողջ արխիվը՝ <a href=\"{acc}#flagged\">Իմ էջում</a>։", "ru": "Весь архив — в <a href=\"{acc}#flagged\">личном кабинете</a>.",
+            "en": "The full archive is in <a href=\"{acc}#flagged\">your account</a>."},
+ # Sunday recap
+ "wk_subject": {"hy": "Շաբաթվա ամփոփում՝ {a} – {b}", "ru": "Итоги недели: {a} – {b}", "en": "Weekly recap: {a} – {b}"},
+ "wk_h1": {"hy": "Շաբաթվա ամփոփում՝ {a} – {b}", "ru": "Итоги недели: {a} – {b}", "en": "Weekly recap: {a} – {b}"},
+ "wk_count": {"hy": "Այս շաբաթ ձեր ոլորտներում՝ <b>{n}</b> հայտարարություն, որից <b>{o}</b>-ը դեռ բաց է, <b>{c}</b>-ը՝ փակված։",
+              "ru": "За неделю в ваших отраслях: <b>{n}</b> объявлений, из них открыто <b>{o}</b>, закрыто <b>{c}</b>.",
+              "en": "This week in your industries: <b>{n}</b> notice(s), <b>{o}</b> still open, <b>{c}</b> closed."},
+ "wk_count_w": {"hy": "Այս շաբաթ՝ <b>{n}</b> նշված հայտարարություն, որից <b>{o}</b>-ը դեռ բաց է։",
+                "ru": "За неделю: <b>{n}</b> отмеченных объявлений, из них открыто <b>{o}</b>.",
+                "en": "This week: <b>{n}</b> flagged notice(s), <b>{o}</b> still open."},
+ "wk_none": {"hy": "Այս շաբաթ ձեր ոլորտներում նոր հրապարակում չի եղել։", "ru": "На этой неделе новых публикаций в ваших отраслях не было.",
+             "en": "There were no new notices in your industries this week."},
+ "wk_none_w": {"hy": "Այս շաբաթ նշված հայտարարություն չի եղել։", "ru": "На этой неделе отмеченных объявлений не было.",
+               "en": "There were no flagged notices this week."},
+ "wk_open": {"hy": "Դեռ բաց են (ըստ վերջնաժամկետի)", "ru": "Ещё открыты (по сроку подачи)", "en": "Still open (by deadline)"},
+ "wk_flag": {"hy": "Որից խտրական կամ կասկածելի բնութագրով", "ru": "Из них с дискриминационным или сомнительным ТЗ", "en": "Of these, with a biased or doubtful spec"},
+ "wk_more": {"hy": "Եվս {n} հայտարարություն կա այս շաբաթվա ամենօրյա ծանուցումներում։", "ru": "Ещё {n} — в ежедневных уведомлениях этой недели.",
+             "en": "{n} more are in this week's daily alerts."},
+ "wk_off": {"hy": "Կիրակնօրյա ամփոփումը կարող եք անջատել <a href=\"{acc}\">Իմ էջում</a>։", "ru": "Воскресные итоги можно отключить в <a href=\"{acc}\">личном кабинете</a>.",
+            "en": "You can turn off the Sunday recap in <a href=\"{acc}\">your account</a>."},
+ "wk_tg": {"hy": "Շաբաթվա ամփոփում", "ru": "Итоги недели", "en": "Weekly recap"},
 }
 MON_NOM = {"hy": ["Հունվար", "Փետրվար", "Մարտ", "Ապրիլ", "Մայիս", "Հունիս", "Հուլիս", "Օգոստոս", "Սեպտեմբեր", "Հոկտեմբեր", "Նոյեմբեր", "Դեկտեմբեր"],
            "ru": ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
@@ -211,6 +243,9 @@ def effective(s):
 
 def matches(prof, notices, only_flagged=False):
     cats, kinds = set(prof.get("categories") or []), set(prof.get("kinds") or KIND)
+    if prof.get("plan") in WATCH:
+        out = [t for t in notices if t.get("kind") in kinds and t.get("v") in ("risk", "warn")]
+        return sorted(out, key=lambda t: (0 if t.get("v") == "risk" else 1, t.get("dl") or "9999"))
     out = [t for t in notices if t.get("kind") in kinds and cats & set(t["cats"])]
     if only_flagged: out = [t for t in out if t.get("v") in ("risk", "warn")]
     return sorted(out, key=lambda t: (t.get("dl") or "9999", t.get("cust") or ""))
@@ -280,19 +315,19 @@ def soon_for(cats, soon):
 
 
 # ---------- rendering ----------
-def verdict(t, lang):
-    if t.get("v") == "risk": return tr("risk", lang), "#c8321e"
-    if t.get("v") == "warn": return tr("warn", lang), "#9a6a00"
+def verdict(t, lang, watch=False):
+    if t.get("v") == "risk": return tr("w_risk" if watch else "risk", lang), "#c8321e"
+    if t.get("v") == "warn": return tr("w_warn" if watch else "warn", lang), "#9a6a00"
     return None
 
 
-def notice_html(t, cats_shown, prices, lang="hy", who=None):
+def notice_html(t, cats_shown, prices, lang="hy", who=None, watch=False):
     badge = ""
-    vd = verdict(t, lang)
+    vd = verdict(t, lang, watch)
     if vd:
         lbl, col = vd
-        badge = (f'<div style="margin-top:6px;font-size:13px;color:{col}"><b>{lbl}.</b> {e(t.get(f"note_{lang}") or t.get("note"))} '
-                 f'<a href="{e(letter_link(t, lang, who))}" style="color:{col}">{tr("letter", lang)}</a></div>')
+        letter = "" if watch else f'<a href="{e(letter_link(t, lang, who))}" style="color:{col}">{tr("letter", lang)}</a>'
+        badge = (f'<div style="margin-top:6px;font-size:13px;color:{col}"><b>{lbl}.</b> {e(t.get(f"note_{lang}") or t.get("note"))} {letter}</div>')
     ai = ""
     if summary(t, lang): ai += f'<div style="margin-top:6px;font-size:14px;line-height:1.45">{e(summary(t, lang))}</div>'
     if reqs(t, lang): ai += f'<div style="margin-top:4px;font-size:13px;color:{MUTE}">{tr("check", lang)} ' + " · ".join(e(x) for x in reqs(t, lang)) + "</div>"
@@ -303,7 +338,7 @@ def notice_html(t, cats_shown, prices, lang="hy", who=None):
             for L in prices) + "</div>")
     links = [f'<a href="{e(t.get("url"))}" style="color:{INK}">{tr("inv", lang)}</a>']
     if cal_link(t, lang): links.append(f'<a href="{e(cal_link(t, lang))}" style="color:{INK}">{tr("cal", lang)}</a>')
-    links.append(f'<a href="{e(track_link(t, lang))}" style="color:{INK}">{tr("track", lang)}</a>')
+    if not watch: links.append(f'<a href="{e(track_link(t, lang))}" style="color:{INK}">{tr("track", lang)}</a>')
     return f"""<tr><td style="padding:14px 0;border-bottom:1px solid {RULE}">
 <div style="font-size:12px;color:{MUTE}">{e(tr('kind', lang).get(t.get('kind'), ''))} · {e(t.get('code'))} · {e(cats_shown)}</div>
 <div style="font-size:16px;font-weight:700;margin:3px 0"><a href="{e(t.get('url'))}" style="color:{INK}">{e(t.get('subj'))}</a></div>
@@ -322,6 +357,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     """groups: [(label or '', items, categories of that profile, client row or None)].
     copy_by: consultant's company name when this is the copy sent to the client itself."""
     lang = lang_of(s)
+    watch = s.get("plan") in WATCH
     n = sum(len(g[1]) for g in groups)
     parts, subj_bits = [], []
     if reminders:
@@ -335,8 +371,9 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
         parts.append(section(tr("partners_h", lang), f'<ul style="padding-left:18px;margin:0;color:#c8321e">{rows}</ul>'))
     for label, items, cats, who in groups:
         if not items: continue
-        rows = "".join(notice_html(t, ", ".join(cat_name(c, lang) for c in t["cats"] if c in cats), past_prices(t), lang, who) for t in items)
-        parts.append(section(f"{label} ({len(items)})" if label else f"{tr('new', lang)} ({len(items)})",
+        rows = "".join(notice_html(t, ", ".join(cat_name(c, lang) for c in t["cats"] if (watch or c in cats)), [] if watch else past_prices(t), lang, who, watch)
+                       for t in items)
+        parts.append(section(f"{label} ({len(items)})" if label else f"{tr('w_new' if watch else 'new', lang)} ({len(items)})",
                              f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>'))
     if n: subj_bits.insert(0, tr("n_new", lang, n=n))
     if soon:
@@ -359,6 +396,8 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     ai_used = any(summary(t, lang) for g in groups for t in g[1])
     dis = tr("dis_ai", lang) if ai_used else tr("dis", lang)
     orig = tr("orig", lang)
+    if watch:
+        dis = tr("w_dis", lang) + " " + tr("w_arch", lang, acc=acc)
     body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
 <div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
 <div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
@@ -381,7 +420,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     return subject, body, "\n".join(text), unsub
 
 
-def telegram_messages(groups, reminders, alerts, soon, lang="hy"):
+def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False):
     blocks = []
     if reminders:
         blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
@@ -392,6 +431,8 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy"):
             flag = "🔴 " if t.get("v") == "risk" else ("🟡 " if t.get("v") == "warn" else "")
             line = (f'{flag}<a href="{e(t.get("url"))}">{e(t.get("subj"))}</a>\n{e(t.get("cust"))}\n'
                     f'{tr("dl", lang)} <b>{e(t.get("dl") or "—")}</b>' + (f"\n<i>{e(label)}</i>" if label else ""))
+            if watch and t.get("v") in ("risk", "warn"):
+                line += f"\n<i>{tr('w_' + t['v'], lang)}:</i> {e(t.get(f'note_{lang}') or t.get('note'))}"
             if summary(t, lang): line += f"\n{e(summary(t, lang))}"
             vd = verdict(t, lang)
             if lang != "hy" and t.get(f"subj_{lang}"): line = line.replace("</a>\n", f"</a>\n<i>{e(t[f'subj_{lang}'])}</i>\n", 1)
@@ -407,6 +448,80 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy"):
         cur += b + "\n\n"
     if cur.strip(): msgs.append(cur)
     return msgs
+
+
+def week_notices():
+    """Notices of the previous Sunday..Saturday (the week before TODAY), without duplicates."""
+    end = TODAY - dt.timedelta(days=1); start = end - dt.timedelta(days=6)
+    data = json.load(open(os.path.join(HERE, "..", "data", "days.json"), encoding="utf8"))
+    out, seen = [], set()
+    for d in sorted(data["days"], key=lambda d: d["date"]):
+        if not (str(start) <= d["date"] <= str(end)): continue
+        for t in d["tenders"]:
+            k = (t.get("kind"), t.get("code") or t.get("url"))
+            if k in seen: continue
+            seen.add(k); t["cats"] = categorize_record(t); out.append(t)
+    return out, start, end
+
+
+NOW = dt.datetime.now(YER).strftime("%Y-%m-%d %H:%M")
+def is_open(t): return not t.get("dl") or t["dl"][:16] >= NOW
+
+
+def weekly(s, groups, start, end):
+    """Sunday recap -> (subject, html, text, telegram messages). Always returns something: an empty week says so."""
+    lang, watch = lang_of(s), s.get("plan") in WATCH
+    a, b = fmt_day(str(start), lang), fmt_day(str(end), lang)
+    acc = f"{site(lang)}/account.html"
+    unsub = f"{site(lang)}/unsub.html?t={s['unsub_token']}"
+    allitems = [t for g in groups for t in g[1]]
+    n, op = len(allitems), [t for t in allitems if is_open(t)]
+    flagged = sum(1 for t in allitems if t.get("v") == "risk")
+    parts, text, tg = [], [], []
+    if not n:
+        parts.append(f'<p style="font-size:16px;margin:12px 0">{tr("wk_none_w" if watch else "wk_none", lang)}</p>')
+        text.append(re.sub("<[^>]+>", "", tr("wk_none_w" if watch else "wk_none", lang)))
+    else:
+        line = tr("wk_count_w", lang, n=n, o=len(op)) if watch else tr("wk_count", lang, n=n, o=len(op), c=n - len(op))
+        if flagged and not watch: line += f' {tr("wk_flag", lang)}՝ <b style="color:#c8321e">{flagged}</b>.' if lang == "hy" else f' {tr("wk_flag", lang)}: <b style="color:#c8321e">{flagged}</b>.'
+        parts.append(f'<p style="font-size:16px;margin:12px 0">{line}</p>')
+        text.append(re.sub("<[^>]+>", "", line))
+        tg.append(re.sub("<(?!/?b>)[^>]+>", "", line))
+        for label, items, cats, who in groups:
+            o = sorted([t for t in items if is_open(t)], key=lambda t: t.get("dl") or "9999")
+            if not o: continue
+            shown = o[:25]
+            rows = ""
+            for t in shown:
+                vd = verdict(t, lang, watch)
+                flag = f' <span style="color:{vd[1]};font-size:12px;font-weight:700">● {e(vd[0])}</span>' if vd else ""
+                rows += (f'<tr><td style="padding:8px 0;border-bottom:1px solid {RULE}"><a href="{e(t.get("url"))}" style="color:{INK};font-weight:700">{e(t.get("subj"))}</a>{flag}'
+                         f'<div style="font-size:13px;color:{MUTE}">{e(t.get("cust"))} · {e(tr("kind", lang).get(t.get("kind"), ""))} · {tr("dl", lang)} <b style="color:{INK}">{e(t.get("dl") or "—")}</b></div></td></tr>')
+                text.append(f"- {t.get('subj')} — {t.get('cust')}, {tr('dl', lang)} {t.get('dl') or '—'} {t.get('url')}")
+                tg.append(("🔴 " if t.get("v") == "risk" else "🟡 " if t.get("v") == "warn" else "• ") +
+                          f'<a href="{e(t.get("url"))}">{e(t.get("subj"))}</a> — {e(t.get("dl") or "—")}')
+            more = f'<p style="font-size:13px;color:{MUTE}">{tr("wk_more", lang, n=len(o) - len(shown))}</p>' if len(o) > len(shown) else ""
+            title = f"{label} — {tr('wk_open', lang)} ({len(o)})" if label else f"{tr('wk_open', lang)} ({len(o)})"
+            parts.append(section(title, f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>{more}'))
+    subject = tr("wk_subject", lang, a=a, b=b) + (f" · {n}" if n else "")
+    foot = tr("wk_off", lang, acc=acc) + " " + (tr("w_dis", lang) if watch else tr("dis", lang))
+    body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
+<div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
+<div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
+<h1 style="font-size:22px;margin:0 0 6px">{e(tr('wk_h1', lang, a=a, b=b))}</h1>
+<p style="margin:0 0 6px;color:{MUTE}">{e(s.get('company'))}</p>
+{''.join(parts)}
+<p style="font-size:13px;color:{MUTE};margin-top:22px">{foot}</p>
+<p style="font-size:12px;color:{MUTE}">{tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)}</p>
+</div></body></html>"""
+    head = f"<b>{e(BRAND)} · {tr('wk_tg', lang)}</b>\n{a} – {b}\n\n"
+    if not n: tg = [re.sub("<[^>]+>", "", tr("wk_none_w" if watch else "wk_none", lang))]
+    msgs, cur = [], head
+    for x in tg:
+        if len(cur) + len(x) + 1 > 3900: msgs.append(cur); cur = ""
+        cur += x + "\n"
+    msgs.append(cur)
+    return subject, body, "\n".join([subject, ""] + text + ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]), msgs
 
 
 def month_notices():
@@ -481,8 +596,26 @@ def main():
     subs, clients, tracked, sent = load()
     bl, soon = public_json("blacklist.json"), public_json("soon.json")
     month, month_start = month_notices() if REPORT_DAY else ([], None)
+    week, w_start, w_end = week_notices() if WEEKLY else ([], None, None)
     os.makedirs("out_mail", exist_ok=True)
-    stats = dict(mail=0, telegram=0, client_copies=0, reports=0, empty=0, inactive=0, already=0, failed=0)
+    stats = dict(mail=0, telegram=0, client_copies=0, reports=0, weekly=0, empty=0, inactive=0, already=0, failed=0)
+
+    # archive of flagged notices for the account page; all days kept in days.json, so missed days fill in too
+    flag_rows = {}
+    for d in json.load(open(os.path.join(HERE, "..", "data", "days.json"), encoding="utf8"))["days"]:
+        for t in d["tenders"]:
+            if t.get("v") not in ("risk", "warn"): continue
+            k = f"{t.get('kind')}:{t.get('code') or t.get('url')}"
+            flag_rows.setdefault(k, {"key": k, "day": d["date"], "kind": t.get("kind") or "", "code": t.get("code") or "",
+                "subj": t.get("subj") or "", "subj_ru": t.get("subj_ru") or "", "subj_en": t.get("subj_en") or "", "cust": t.get("cust") or "",
+                "dl": t.get("dl") or "", "url": t.get("url") or "", "v": t["v"], "note": t.get("note") or "",
+                "note_ru": t.get("note_ru") or "", "note_en": t.get("note_en") or "", "cats": categorize_record(t)})
+    if flag_rows and not DRY:
+        try: sb_post("flagged", list(flag_rows.values()))
+        except Exception as ex: print("flagged archive:", ex, file=sys.stderr)
+
+    def recipients(s):   # organisation Monitoring plan: up to 5 more addresses
+        return [s["email"]] + ([x for x in (s.get("cc") or []) if x != s["email"]][:5] if s.get("plan") == "watch_org" else [])
 
     def deliver(to, subject, body, text, unsub, tag, **kw):
         if DRY:
@@ -493,8 +626,23 @@ def main():
     for s in subs:
         state = effective(s)
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; continue
-        if s["id"] in sent: stats["already"] += 1; continue
         lang = lang_of(s)
+        if WEEKLY and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
+            mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") == "consult" else []
+            wg = [("", matches(s, week, s.get("only_flagged")), set(s.get("categories") or []), None)]
+            for c in mine_w:
+                wg.append((c["company"], matches(c, week), set(c.get("categories") or []), c))
+            ws, wb, wt, wtg = weekly(s, wg, w_start, w_end)
+            wok = True
+            if s.get("email_on", True):
+                for i, to in enumerate(recipients(s)):
+                    wok = deliver(to, ws, wb, wt, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.weekly{i or ''}") and wok
+            if s.get("telegram_chat_id"):
+                if DRY: open(os.path.join("out_mail", f"{s['id']}.weekly.tg.txt"), "w", encoding="utf8").write("\n---\n".join(wtg))
+                elif TG: wok = send_tg(s["telegram_chat_id"], wtg) and wok
+            stats["weekly"] += 1
+            if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
+        if s["id"] in sent: stats["already"] += 1; continue
         mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") == "consult" else []
         groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []), None)]
         for c in mine:
@@ -505,6 +653,7 @@ def main():
         for c in mine:
             alerts += [tr("partner_of", lang, c=c["company"]) + a for a in partner_alerts(c, bl, lang)]
         sn = soon_for(set().union(*[g[2] for g in groups]), soon)
+        if s.get("plan") in WATCH: alerts, sn = [], []   # Monitoring plans: flagged notices only
 
         # monthly report for consultants (1st of the month)
         if REPORT_DAY and mine and month:
@@ -524,9 +673,12 @@ def main():
         n = sum(len(g[1]) for g in groups)
         ok = True
         if s.get("email_on", True):
-            ok = deliver(s["email"], subject, body, text, unsub, s["id"]); stats["mail"] += ok
+            for i, to in enumerate(recipients(s)):
+                ok = deliver(to, subject, body, text, unsub, f"{s['id']}{'.cc' + str(i) if i else ''}") and ok
+            stats["mail"] += ok
         if s.get("telegram_chat_id"):
-            msgs = telegram_messages(groups, rem, alerts, sn, lang)
+            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH)
+            if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if DRY:
                 open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
             elif TG:
