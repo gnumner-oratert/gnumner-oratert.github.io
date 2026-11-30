@@ -1,8 +1,8 @@
-name: Telegram link and tax-ID check
+name: Telegram link, tax-ID check, new sign-ups
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 minutes: connect chats that pressed Start, check new subscribers' ՀՎՀՀ
+    - cron: "*/30 * * * *"   # every 30 minutes: connect chats that pressed Start, check new subscribers' ՀՎՀՀ, tell the admin
   workflow_dispatch:
 
 jobs:
@@ -14,6 +14,10 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       BRAND: ${{ vars.BRAND }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests
@@ -21,3 +25,5 @@ jobs:
         run: python3 scripts/tg_link.py
       - name: Tax ID check (e-register.moj.am)
         run: python3 scripts/verify_tin.py
+      - name: Tell the admin about new sign-ups
+        run: python3 scripts/new_signups.py
