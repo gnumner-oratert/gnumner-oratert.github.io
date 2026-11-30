@@ -15,7 +15,7 @@ create table if not exists public.subscribers (
   only_flagged boolean not null default false,    -- only notices with a discriminatory-spec flag
   plan         text not null default 'month',     -- month | year | consult
   status       text not null default 'trial',     -- trial | active | paused | expired
-  trial_until  date not null default (current_date + 14),
+  trial_until  date not null default (current_date + 7),
   paid_until   date,
   unsub_token  uuid not null default gen_random_uuid(),
   created_at   timestamptz not null default now()
@@ -412,7 +412,7 @@ begin
     case when m->>'plan' in ('year', 'consult') then m->>'plan' else 'month' end,
     case when m->>'lang' in ('ru', 'en') then m->>'lang' else 'hy' end,
     v_dup,
-    case when v_dup = '' then current_date + 14 else current_date - 1 end,   -- a repeat sign-up gets no free trial
+    case when v_dup = '' then current_date + 7 else current_date - 1 end,   -- a repeat sign-up gets no free trial
     v_launch,
     case when v_launch then current_date + 365 end
   ) on conflict (id) do nothing;
@@ -484,9 +484,153 @@ revoke all on function public.admin_set_tin_status(uuid, text) from anon;
 revoke all on function public.admin_grant_trial(uuid, integer) from anon;
 revoke all on function public.upsert_client(bigint, text, text, text[], text[], text, boolean, text[]) from anon;
 
+-- =====================================================================
+-- v5: weekly recap, admin notice on new sign-ups, "Monitoring" plans (flagged notices only)
+
+alter table public.subscribers add column if not exists weekly_on boolean not null default true;   -- Sunday recap
+alter table public.subscribers add column if not exists weekly_sent date;
+alter table public.subscribers add column if not exists cc text[] not null default '{}';            -- watch_org: extra recipients
+-- existing rows count as already announced to the admin; new sign-ups start as false
+alter table public.subscribers add column if not exists admin_notified boolean not null default true;
+alter table public.subscribers alter column admin_notified set default false;
+
+-- plans: month | year | consult | watch (person) | watch_org (organisation, up to 5 e-mails)
+create or replace function public.is_watch(p_plan text) returns boolean language sql immutable as $$
+  select coalesce(p_plan, '') in ('watch', 'watch_org') $$;
+
+-- flagged notices archive (written by notify.py with the service key, read by active subscribers)
+create table if not exists public.flagged (
+  key      text primary key,              -- kind:code
+  day      date not null,
+  kind     text not null default '',
+  code     text not null default '',
+  subj     text not null default '',
+  subj_ru  text not null default '',
+  subj_en  text not null default '',
+  cust     text not null default '',
+  dl       text not null default '',
+  url      text not null default '',
+  v        text not null default '',      -- risk | warn
+  note     text not null default '',
+  note_ru  text not null default '',
+  note_en  text not null default '',
+  cats     text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists flagged_day on public.flagged (day desc);
+alter table public.flagged enable row level security;
+
+create or replace function public.is_active_subscriber() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (select 1 from public.subscribers s where s.id = auth.uid()
+    and (s.paid_until >= current_date or (s.paid_until is null and s.trial_until >= current_date and s.tin_status <> 'notfound')))
+$$;
+drop policy if exists "active subscribers read flagged" on public.flagged;
+create policy "active subscribers read flagged" on public.flagged for select using (public.is_active_subscriber());
+grant select on public.flagged to authenticated;
+grant all on public.flagged to service_role;
+
+-- launch seats: 50 for the main plans and 50 more for the Monitoring plans
+create or replace function public.launch_seats_left() returns integer
+language sql stable security definer set search_path = public as $$
+  select greatest(0, 50 - (select count(*) from public.subscribers where launch and not public.is_watch(plan)))::int $$;
+create or replace function public.launch_seats_left_watch() returns integer
+language sql stable security definer set search_path = public as $$
+  select greatest(0, 50 - (select count(*) from public.subscribers where launch and public.is_watch(plan)))::int $$;
+grant execute on function public.launch_seats_left() to anon, authenticated;
+grant execute on function public.launch_seats_left_watch() to anon, authenticated;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_tin text := left(regexp_replace(coalesce(m->>'tin', ''), '\D', '', 'g'), 20);
+  v_phone text := left(coalesce(m->>'phone', ''), 40);
+  v_plan text := case when m->>'plan' in ('year', 'consult', 'watch', 'watch_org') then m->>'plan' else 'month' end;
+  v_dup text := '';
+  v_launch boolean;
+begin
+  if v_tin <> '' and exists (select 1 from public.subscribers where tin = v_tin) then v_dup := 'tin';
+  elsif length(public.norm_phone(v_phone)) = 8 and exists (select 1 from public.subscribers where public.norm_phone(phone) = public.norm_phone(v_phone)) then v_dup := 'phone';
+  elsif exists (select 1 from public.subscribers where public.norm_email(email) = public.norm_email(new.email)) then v_dup := 'email';
+  end if;
+  v_launch := v_dup = '' and (select count(*) from public.subscribers where launch and public.is_watch(plan) = public.is_watch(v_plan)) < 50;
+  insert into public.subscribers (id, email, company, tin, tin_status, phone, categories, kinds, plan, lang, dup_of, trial_until, launch, launch_until)
+  values (
+    new.id, new.email,
+    left(coalesce(m->>'company', ''), 200), v_tin,
+    case when v_tin = '' then 'none' else 'pending' end,       -- Monitoring plans may sign up without a ՀՎՀՀ
+    v_phone,
+    coalesce(array(select jsonb_array_elements_text(m->'categories')), '{}'),
+    coalesce(nullif(array(select jsonb_array_elements_text(m->'kinds')), '{}'), '{gnanshum,bac,achurd}'),
+    v_plan,
+    case when m->>'lang' in ('ru', 'en') then m->>'lang' else 'hy' end,
+    v_dup,
+    case when v_dup = '' then current_date + 7 else current_date - 1 end,   -- a repeat sign-up gets no free trial
+    v_launch,
+    case when v_launch then current_date + 365 end
+  ) on conflict (id) do nothing;
+  return new;
+end $$;
+
+create or replace function public.update_my_prefs(
+  p_company text, p_tin text, p_phone text, p_categories text[], p_kinds text[], p_only_flagged boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_tin text := left(regexp_replace(coalesce(p_tin, ''), '\D', '', 'g'), 20);
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if length(public.norm_phone(p_phone)) < 8 then raise exception 'phone required'; end if;
+  update public.subscribers set
+    company = left(coalesce(p_company, ''), 200),
+    tin_status = case when v_tin = '' then 'none' when tin <> v_tin then 'pending' else tin_status end,
+    tin = v_tin,
+    phone = left(coalesce(p_phone, ''), 40),
+    categories = coalesce(p_categories, '{}'),
+    kinds = coalesce(nullif(p_kinds, '{}'), '{gnanshum,bac,achurd}'),
+    only_flagged = coalesce(p_only_flagged, false)
+  where id = auth.uid();
+end $$;
+
+create or replace function public.admin_set_plan(p_subscriber uuid, p_plan text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  if p_plan not in ('month','year','consult','watch','watch_org') then raise exception 'bad plan'; end if;
+  update public.subscribers set plan = p_plan where id = p_subscriber;
+end $$;
+
+create or replace function public.admin_set_tin_status(p_subscriber uuid, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  if p_status not in ('pending','ok','mismatch','notfound','manual','none') then raise exception 'bad status'; end if;
+  update public.subscribers set tin_status = p_status, tin_checked_at = now() where id = p_subscriber;
+end $$;
+
+create or replace function public.set_weekly(p_on boolean)
+returns void language sql security definer set search_path = public as $$
+  update public.subscribers set weekly_on = coalesce(p_on, true) where id = auth.uid() $$;
+
+-- organisation Monitoring plan: up to 5 more e-mail addresses
+create or replace function public.set_cc(p_emails text[])
+returns integer language plpgsql security definer set search_path = public as $$
+declare v text[];
+begin
+  if (select plan from public.subscribers where id = auth.uid()) <> 'watch_org' then raise exception 'organisation plan only'; end if;
+  v := coalesce((select array_agg(distinct lower(trim(x))) from unnest(p_emails) x where trim(x) ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'), '{}');
+  if cardinality(v) > 5 then raise exception 'limit 5 addresses'; end if;
+  update public.subscribers set cc = v where id = auth.uid();
+  return cardinality(v);
+end $$;
+
+revoke all on function public.set_weekly(boolean) from anon;
+revoke all on function public.set_cc(text[]) from anon;
+revoke all on function public.admin_set_plan(uuid, text) from anon;
+revoke all on function public.admin_set_tin_status(uuid, text) from anon;
+
 -- ---------- table privileges (needed when "Grant API access to new tables automatically" is off) ----------
 grant usage on schema public to anon, authenticated, service_role;
-grant select on public.subscribers, public.payments, public.sends, public.tracked, public.clients, public.contact_messages, public.admins to authenticated;
+grant select on public.subscribers, public.payments, public.sends, public.tracked, public.clients, public.contact_messages, public.admins, public.flagged to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
