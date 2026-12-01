@@ -21,7 +21,7 @@ MODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"   # cheapest; s
 MON = {"հունվար": 1, "փետրվար": 2, "մարտ": 3, "ապրիլ": 4, "մայիս": 5, "հունիս": 6, "հուլիս": 7,
        "օգոստոս": 8, "սեպտեմբեր": 9, "հոկտեմբեր": 10, "նոյեմբեր": 11, "դեկտեմբեր": 12}
 
-def norm(s): return re.sub(r"\s+", " ", s or "").strip()
+def norm(s): return re.sub(r"\s+", " ", (s or "").replace("\uf6b6", "«").replace("\uf6b7", "»")).strip()
 
 def appr_date(t):
     t = (t or "").lower(); y = re.search(r"20\d\d", t)

@@ -191,8 +191,8 @@ def fmt_on(d, lang="hy"):
     if lang == "hy": return f"{MON['hy'][d.month - 1]} {d.day}-ին"
     return f"{d.day} {MON[lang][d.month - 1]}" if lang == "ru" else f"{MON['en'][d.month - 1]} {d.day}"
 def hy_date(d): return fmt_day(d, "hy")
-CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
-def e(s): return html.escape(CTRL.sub("", str(s or "")))
+CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ue000-\uf8ff]")
+def e(s): return html.escape(CTRL.sub("", str(s or "").replace("\uf6b6", "«").replace("\uf6b7", "»")))
 
 
 def regards_html(lang):
