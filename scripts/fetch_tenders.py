@@ -195,6 +195,42 @@ def items_of(sp):
     its = [norm(m.group(1))[:60] for m in re.finditer(r"\b\d{7,8}(?:/\d+)?\s*\|\s*([^|\n]{3,60})", sp)]
     return [x for x in dict.fromkeys(its) if not re.match(r"^\d|^[-–]$", x)]
 
+
+# ---------- estimated price (նախահաշվային գին) ----------
+def num(x):
+    x = re.sub(r"[\s\xa0']", "", x or "")
+    if re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d+)?", x): x = x.replace(",", "")
+    elif re.fullmatch(r"\d+,\d{1,2}", x): x = x.replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", x): x = x.replace(".", "")
+    try: return float(x)
+    except ValueError: return None
+
+NUM = r"(\d[\d\s\xa0,.']{2,18}\d)"
+def est_price(texts):
+    """Total estimated price in AMD from the invitation/spec texts, or (None, ""). Two sources, most reliable first:
+    an explicit «նախահաշվային գին ... դրամ» phrase, then the «ընդհանուր գին» column of the spec table."""
+    best = []
+    for tx in texts:
+        for m in re.finditer(r"նախահաշվային\s+(?:գին|արժեք)[ըն]?[^\d\n]{0,80}?" + NUM + r"\s*(?:ՀՀ\s*)?դրամ", tx, re.I):
+            v = num(m.group(1))
+            if v and v >= 1000: best.append(v)
+    if best: return int(max(best)), "phrase"
+    for tx in texts:
+        lines = [l for l in tx.split("\n") if "|" in l]
+        for i, l in enumerate(lines):
+            cells = [c.strip() for c in l.split("|")]
+            col = next((j for j, c in enumerate(cells) if re.search(r"ընդհանուր\s+(?:գին|արժեք)", c, re.I)), None)
+            if col is None: continue
+            vals = []
+            for r in lines[i + 1: i + 400]:
+                rc = [c.strip() for c in r.split("|")]
+                if any(re.search(r"ընդհանուր\s+(?:գին|արժեք)", c, re.I) for c in rc): break
+                if len(rc) <= col or not re.fullmatch(r"\d{1,3}", rc[0] or "x"): continue
+                v = num(rc[col])
+                if v and v >= 10: vals.append(v)
+            if vals: return int(sum(vals)), "table"
+    return None, ""
+
 # ---------- listing ----------
 def listing(kind):
     base = f"https://gnumner.minfin.am/hy/page/{CATS[kind]}/"
@@ -293,6 +329,8 @@ def process(item):
     if rec.get("ea"):
         rec["code"] = rec["ea"]["code"] or rec["code"]; rec["cust"] = rec["ea"]["cust"] or rec["cust"]
     rec["pick"] = best["name"] if best else ""
+    try: rec["price"], rec["price_src"] = est_price(([best["tx"]] if best else []) + [spec])
+    except Exception: rec["price"], rec["price_src"] = None, ""
     spec = spec[:45000]
     brands, ctx, kw = flags(spec)
     rec.update(spec_len=len(spec), items=items_of(spec)[:6], n_items=len(items_of(spec)), brands=brands, brand_ctx=ctx, kw=kw, spec=spec[:20000])
@@ -310,5 +348,5 @@ if __name__ == "__main__":
         try: r = process(it)
         except Exception as e: r = dict(it, err=str(e)[:200], spec="", spec_len=0, brands=[], brand_ctx=[], kw={}, items=[], n_items=0, url=it["href"], code="", cust="", appr="", subj="")
         r["k"] = i; res.append(r)
-        print(f"#{i} {r.get('kind')} {r.get('src')} spec={r['spec_len']} brands={len(r['brands'])} {r.get('err','')}", file=sys.stderr)
+        print(f"#{i} {r.get('kind')} {r.get('src')} spec={r['spec_len']} brands={len(r['brands'])} price={r.get('price')}/{r.get('price_src','')} {r.get('err','')}", file=sys.stderr)
     json.dump(res, open(os.path.join(OUT, "tenders.json"), "w"), ensure_ascii=False, indent=1)
