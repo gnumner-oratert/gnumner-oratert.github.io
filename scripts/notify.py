@@ -69,6 +69,18 @@ CAT = {   # category names for ru/en (hy comes from categories.NAMES)
 }
 T = {
  "price": {"hy": "Նախահաշվային գին՝", "ru": "Сметная стоимость:", "en": "Estimated price:"},
+ "docs": {"hy": "📋 Պատրաստել՝", "ru": "📋 Подготовить:", "en": "📋 Prepare:"},
+ "traps": {"hy": "⚠️ Ուշադրություն՝", "ru": "⚠️ Обратите внимание:", "en": "⚠️ Watch out:"},
+ "h_head": {"hy": "📊 Նման {n} աճուրդում հաղթող գինը նախահաշվայինից միջինը <b>{m}%</b> ցածր էր", "ru": "📊 В {n} похожих аукционах цена победителя была в среднем на <b>{m}%</b> ниже сметной",
+            "en": "📊 In {n} similar auctions the winning price was on average <b>{m}%</b> below the estimate"},
+ "h_bids": {"hy": ", սովորաբար՝ {b} մասնակից", "ru": ", обычно участников: {b}", "en": ", usually {b} bidders"},
+ "h_range": {"hy": "Այս հայտարարության համար՝ մոտավորապես <b>{a} – {b}</b>", "ru": "Для этой закупки — примерно <b>{a} – {b}</b>", "en": "For this notice: roughly <b>{a} – {b}</b>"},
+ "h_past": {"hy": "📊 Նման նախկին աճուրդներ՝", "ru": "📊 Похожие прошлые аукционы:", "en": "📊 Similar past auctions:"},
+ "h_same": {"hy": "այս պատվիրատուն", "ru": "этот заказчик", "en": "this buyer"},
+ "h_est": {"hy": "նախահաշվային՝", "ru": "смета:", "en": "estimate:"},
+ "h_note": {"hy": "Հաշվարկը նախկին աճուրդների վիճակագրություն է, ոչ թե երաշխիք։", "ru": "Это статистика прошлых аукционов, а не гарантия.", "en": "Statistics from past auctions, not a guarantee."},
+ "ask": {"hy": "🤖 Մանրամասն և հարց AI-ին", "ru": "🤖 Подробнее и вопрос ИИ", "en": "🤖 Details and ask AI"},
+ "dot": {"hy": "։", "ru": ".", "en": "."},
  "regards": {"hy": "Հարգանքով՝\n{b} թիմ 🩷", "ru": "С уважением,\nкоманда {b} 🩷", "en": "Kind regards,\nThe {b} team 🩷"},
  "n_flag": {"hy": "խտրական նշումով՝ {n}", "ru": "с пометкой о дискриминации: {n}", "en": "flagged: {n}"},
  "kind": {"hy": KIND,
@@ -224,6 +236,44 @@ def amd(n, lang="hy"): return (f"{int(n):,} " + {"hy": "դրամ", "ru": "дра
 def summary(t, lang):
     """AI summary in the subscriber's language if classify produced one."""
     return t.get(f"sum_{lang}") or (t.get("sum") if lang == "hy" else "") or ""
+def tlist(t, k, lang):
+    return (t.get(f"{k}_{lang}") if lang != "hy" else None) or t.get(k) or []
+
+
+def nkey(t):
+    c = t.get("code")
+    return f"{t.get('kind')}:{c if c and c != '—' else t.get('url')}"
+
+
+def notice_link(t, lang): return f"{site(lang)}/notice.html?" + urlencode({"k": nkey(t)})
+
+
+def hint_html(t, lang):
+    h = t.get("hint")
+    if not h: return ""
+    out = ""
+    if h.get("med") is not None:
+        out += tr("h_head", lang, n=h["nd"], m=round(h["med"] * 100)) + (tr("h_bids", lang, b=h["bids"]) if h.get("bids") else "") + tr("dot", lang)
+        if h.get("range"): out += " " + tr("h_range", lang, a=amd(h["range"][0], lang), b=amd(h["range"][1], lang)) + tr("dot", lang)
+        out = f'<div style="margin-top:8px;font-size:13px;line-height:1.5">{out} <span style="color:{MUTE}">{tr("h_note", lang)}</span></div>'
+    rows = "".join(f'<li style="margin:2px 0">«{e(L["name"][:60])}» — <b>{e(L.get("win") or "—")}</b>, {amd(L["wp"], lang)}'
+                   + (f' ({tr("h_est", lang)} {amd(L["est"], lang)})' if L.get("est") else "")
+                   + f', {e(L["buyer"][:50])}, {L["d"][:7]}' + (f' · <b style="color:{VIOLET}">{tr("h_same", lang)}</b>' if L.get("same") else "") + "</li>"
+                   for L in h.get("lots", [])[:3])
+    if rows:
+        out += (f'<div style="margin-top:6px;font-size:13px;color:{MUTE}">{"" if h.get("med") is not None else tr("h_past", lang)}'
+                f'<ul style="margin:4px 0 0;padding-left:18px">{rows}</ul></div>')
+    return out
+
+
+def hint_tg(t, lang):
+    h = t.get("hint")
+    if not h or h.get("med") is None: return ""
+    s = re.sub("</?b>", "", tr("h_head", lang, n=h["nd"], m=round(h["med"] * 100))) + (tr("h_bids", lang, b=h["bids"]) if h.get("bids") else "") + tr("dot", lang)
+    if h.get("range"): s += " " + re.sub("</?b>", "", tr("h_range", lang, a=amd(h["range"][0], lang), b=amd(h["range"][1], lang))) + tr("dot", lang)
+    return e(s)
+
+
 def reqs(t, lang):
     return t.get(f"req_{lang}") or (t.get("req") if lang == "hy" else []) or []
 
@@ -364,8 +414,10 @@ def notice_html(t, cats_shown, prices, lang="hy", who=None, watch=False):
     ai = ""
     if summary(t, lang): ai += f'<div style="margin-top:6px;font-size:14px;line-height:1.45">{e(summary(t, lang))}</div>'
     if reqs(t, lang): ai += f'<div style="margin-top:4px;font-size:13px;color:{MUTE}">{tr("check", lang)} ' + " · ".join(e(x) for x in reqs(t, lang)) + "</div>"
-    pp = ""
-    if prices:
+    if tlist(t, "docs", lang): ai += f'<div style="margin-top:6px;font-size:13px">{tr("docs", lang)} ' + " · ".join(e(x) for x in tlist(t, "docs", lang)) + "</div>"
+    if tlist(t, "traps", lang): ai += f'<div style="margin-top:4px;font-size:13px;color:{AMBER}">{tr("traps", lang)} ' + " · ".join(e(x) for x in tlist(t, "traps", lang)) + "</div>"
+    pp = "" if watch else hint_html(t, lang)
+    if prices and not pp:
         pp = (f'<div style="margin-top:6px;font-size:13px;color:{MUTE}">{tr("prices", lang)} ' + "; ".join(
             f'«{e(L["name"][:50])}»: <b style="color:{INK}">{amd(L["wp"], lang)}</b>, {e(L["buyer"][:40])}, {L["d"][:7]}, {L["n"]} {tr("bidders", lang)}'
             for L in prices) + "</div>")
@@ -377,7 +429,8 @@ def notice_html(t, cats_shown, prices, lang="hy", who=None, watch=False):
            f'font-size:13px;padding:8px 14px;border-radius:8px;margin:0 6px 6px 0">{tr("inv", lang)}</a>')
     more = "".join(f'<a href="{e(h)}" style="display:inline-block;color:{VIOLET};text-decoration:none;font-weight:600;font-size:13px;'
                    f'padding:7px 12px;border:1px solid {RULE};border-radius:8px;margin:0 6px 6px 0">{lbl}</a>'
-                   for h, lbl in ([(cal_link(t, lang), tr("cal", lang))] if cal_link(t, lang) else []) + ([] if watch else [(track_link(t, lang), tr("track", lang))]))
+                   for h, lbl in [(notice_link(t, lang), tr("ask", lang))] + ([(cal_link(t, lang), tr("cal", lang))] if cal_link(t, lang) else [])
+                   + ([] if watch else [(track_link(t, lang), tr("track", lang))]))
     alt = f'<div style="font-size:14px;font-style:italic;color:{MUTE};margin-top:2px">{e(t[f"subj_{lang}"])}</div>' if lang != "hy" and t.get(f"subj_{lang}") else ""
     items = f'<div style="font-size:13px;color:{MUTE};margin-top:4px">{e(", ".join(t.get("items") or []))}</div>' if t.get("items") else ""
     return f"""<tr><td style="padding:0 0 14px">
@@ -481,9 +534,12 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False):
                      + f"\n📄 {e(tr('kind', lang).get(t.get('kind'), ''))} · {e(t.get('code'))}")
             if label: line += f"\n👤 <i>{e(label)}</i>"
             if summary(t, lang): line += f"\n\n{e(summary(t, lang))}"
+            if tlist(t, "traps", lang): line += f"\n{tr('traps', lang)} " + "; ".join(e(x) for x in tlist(t, "traps", lang))
+            if not watch and hint_tg(t, lang): line += f"\n{hint_tg(t, lang)}"
             vd = verdict(t, lang, watch)
             if vd and t.get("note"): line += f"\n\n⚠️ <b>{vd[0]}:</b> {e(t.get(f'note_{lang}') or t['note'])}"
-            if not watch: line += f'\n\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
+            line += f'\n\n<a href="{e(notice_link(t, lang))}">{tr("ask", lang)}</a>'
+            if not watch: line += f'\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
             blocks.append(line)
     if soon:
         blocks.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
