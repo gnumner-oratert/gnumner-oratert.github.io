@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Մոնիտորինգ — GnumnerAI</title>
+<meta name="description" content="Նշված հայտարարությունների արխիվ և սև ցուցակի ստուգում">
+<meta property="og:title" content="Մոնիտորինգ — GnumnerAI">
+<meta property="og:description" content="Նշված հայտարարությունների արխիվ և սև ցուցակի ստուգում">
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="hy" href="monitor.html"><link rel="alternate" hreflang="ru" href="ru/monitor.html"><link rel="alternate" hreflang="en" href="en/monitor.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="monitor.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/monitor.html" hreflang="ru" lang="ru">Рус</a><a href="en/monitor.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>
+.mon-head{padding:clamp(28px,5vw,52px) 0 18px}
+.mon-head .back{font-size:15px;color:var(--ink-2);text-decoration:none}
+.mon-head .back:hover{color:var(--stamp)}
+.mon-head h1{margin:10px 0 8px}
+.mon-sum{font-size:clamp(18px,2vw,21px);line-height:1.5;max-width:860px;margin:0}
+.mon-sum b.r{color:var(--flag)}
+#p-fl,#p-bl{padding:0}
+.mtabs{display:flex;gap:8px;border-bottom:1px solid var(--rule);margin:26px 0 0}
+.mtabs button{font:inherit;font-weight:700;font-size:16px;background:none;border:0;border-bottom:3px solid transparent;padding:12px 4px;margin-right:18px;color:var(--ink-2);cursor:pointer}
+.mtabs button[aria-selected=true]{color:var(--ink);border-color:var(--stamp)}
+.mbar{position:sticky;top:0;z-index:5;background:var(--paper);padding:16px 0 12px;border-bottom:1px solid var(--rule)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--rule);background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.r[aria-pressed=true]{background:var(--flag);border-color:var(--flag)}
+.chip.w[aria-pressed=true]{background:var(--warn);border-color:var(--warn)}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:10px;align-items:center}
+.mrow input,.mrow select{margin:0}
+.mcount{font-size:14px;color:var(--ink-2);white-space:nowrap}
+.ncard{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px;background:#fff;border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin:14px 0}
+.flag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border:1.5px solid currentColor;border-radius:99px;padding:2px 10px}
+.flag.risk{color:var(--flag)} .flag.warn{color:var(--warn)}
+.flag::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.meta{font-size:13px;color:var(--ink-2);margin-left:8px}
+.ncard h3{font-size:18px;line-height:1.35;margin:10px 0 4px}
+.ncard h3 a{text-decoration:none}
+.ncard h3 a:hover{text-decoration:underline}
+.ncard .cust{color:var(--ink-2);font-size:15px}
+.ncard .why{margin-top:10px;padding:2px 0 2px 12px;border-left:3px solid var(--flag);font-size:15px}
+.ncard .why.warn{border-color:var(--warn)}
+.ncard aside{text-align:right;font-size:14px;color:var(--ink-2)}
+.ncard aside b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.ncard aside .btn{min-height:42px;padding:9px 12px;font-size:14px;margin-top:10px;width:100%}
+.ncard aside .copy{font:inherit;font-size:13px;background:none;border:0;color:var(--stamp);cursor:pointer;margin-top:8px;padding:0}
+.blbox{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:clamp(18px,3vw,30px);margin:22px 0;max-width:880px}
+.blbox form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.blbox form input{margin:0}
+.src{list-style:none;padding:0;margin:16px 0 0;font-size:14px;color:var(--ink-2)}
+.src li{display:flex;gap:8px;align-items:baseline;margin:4px 0}
+.src li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+tr.hit td{background:var(--flag-soft)}
+@media (max-width:760px){.ncard{grid-template-columns:1fr}.ncard aside{text-align:left}.mrow{grid-template-columns:1fr}}
+</style>
+<div class="wrap">
+  <header class="mon-head">
+    <a class="back" href="account.html">← Իմ էջը</a>
+    <h1>Մոնիտորինգ</h1>
+    <p class="mon-sum" id="sum">Բեռնում ենք…</p>
+  </header>
+
+  <div class="msg" id="gate" role="status"></div>
+
+  <div id="ws" class="hidden">
+    <div class="mtabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="p-fl" id="t-fl">Նշված հայտարարություններ</button>
+      <button role="tab" aria-selected="false" aria-controls="p-bl" id="t-bl">Սև ցուցակ</button>
+    </div>
+
+    <section id="p-fl" role="tabpanel" aria-labelledby="t-fl">
+      <div class="mbar">
+        <div class="chips" id="kinds"></div>
+        <div class="chips" id="flags"></div>
+        <div class="mrow">
+          <input type="search" id="q" placeholder="Որոնել՝ պատվիրատու, ծածկագիր, առարկա…" aria-label="Որոնում">
+          <select id="day" aria-label="Օր"></select>
+          <span class="mcount" id="cnt"></span>
+        </div>
+      </div>
+      <div id="list"></div>
+      <p><button class="btn alt hidden" id="more">Ցույց տալ ավելին</button></p>
+      <p class="small muted">Նշումը ավտոմատ ստուգման արդյունք է, ոչ թե իրավական եզրակացություն։ Հրապարակելուց կամ բողոքարկելուց առաջ ստուգեք հրավերի բնօրինակը։</p>
+    </section>
+
+    <section id="p-bl" role="tabpanel" aria-labelledby="t-bl" hidden>
+      <div class="blbox">
+        <h2 style="margin:0 0 6px;font-size:clamp(22px,2.4vw,28px);line-height:1.25">Ստուգեք՝ արդյոք կազմակերպությունը սև ցուցակում է</h2>
+        <p class="muted" style="margin:0 0 16px">Որոնում է գնումների մասնակցելու իրավունք չունեցող մասնակիցների ցուցակում և նրանց հետ փոխկապակցված կազմակերպությունների ցուցակում։</p>
+        <form id="bf">
+          <label>ՀՎՀՀ (8 թիվ) կամ անվանում<input type="text" id="bq" placeholder="օրինակ՝ 01053569 կամ Մաքս Շին"></label>
+          <button class="btn" type="submit">Ստուգել</button>
+        </form>
+        <ul class="src" id="bsrc"></ul>
+      </div>
+      <div class="msg" id="bmsg" role="status" aria-live="polite"></div>
+      <div id="bres"></div>
+    </section>
+  </div>
+</div>
+<script>
+const A = APP, $ = id => document.getElementById(id);
+const clean = s => String(s ?? "").replace(/\uf6b6/g, "«").replace(/\uf6b7/g, "»").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ue000-\uf8ff]/g, "");
+const KIND = Object.fromEntries(A.KINDS);
+const FV = { risk: "Հնարավոր սահմանափակող", warn: "Ուշադրություն" };
+const today = new Date().toISOString().slice(0, 10);
+let ALL = [], VIEW = [], shown = 0, fKind = "", fFlag = "";
+const tr = (t, k) => (LANG !== "hy" && t[k + "_" + LANG]) || t[k];
+
+document.querySelectorAll("[role=tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[role=tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[role=tabpanel]").forEach(p => p.hidden = p.id !== b.getAttribute("aria-controls"));
+  if (b.id === "t-bl") loadBL();
+  history.replaceState(null, "", b.id === "t-bl" ? "#bl" : "#");
+});
+
+async function start() {
+  if (!sb) { say($("gate"), notConfigured, "err"); $("sum").textContent = ""; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = "account.html?next=" + (location.hash === "#bl" ? "monitor-bl" : "monitor"); return; }
+  const since = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  for (let p = 0; p < 5; p++) {
+    const { data, error } = await sb.from("flagged").select("*").gte("day", since).order("day", { ascending: false }).order("dl", { ascending: true }).range(p * 1000, p * 1000 + 999);
+    if (error) { say($("gate"), error.message, "err"); break; }
+    ALL = ALL.concat(data || []);
+    if (!data || data.length < 1000) break;
+  }
+  $("ws").classList.remove("hidden");
+  if (!ALL.length) {
+    $("sum").textContent = "Արխիվը հասանելի է ակտիվ բաժանորդագրության կամ փորձաշրջանի ընթացքում։ Եթե այն ակտիվ է, նշված հայտարարություններ դեռ չկան։";
+  } else summary();
+  const days = [...new Set(ALL.map(t => t.day))];
+  $("day").innerHTML = `<option value="">Բոլոր օրերը</option>` + days.map(d => `<option value="${d}">${fmtDate(d)} · ${ALL.filter(t => t.day === d).length}</option>`).join("");
+  chips(); filter();
+  if (location.hash === "#bl") $("t-bl").click();
+}
+
+function summary() {
+  const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const m = ALL.filter(t => t.day >= d30), r = m.filter(t => t.v === "risk").length;
+  const by = {}; m.forEach(t => { const c = clean(t.cust); if (c) by[c] = (by[c] || 0) + 1; });
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  $("sum").innerHTML = `Վերջին 30 օրում՝ <b>${fmtNum(m.length)}</b> նշված հայտարարություն, որից <b class="r">${fmtNum(r)}</b> հնարավոր սահմանափակող։`
+    + (top && top[1] > 1 ? ` Ամենաշատը՝ ${esc(top[0])} (${top[1]})${"։"}` : "");
+}
+
+function chips() {
+  const base = ALL.filter(t => !fFlag || t.v === fFlag);
+  const k = [["", "Բոլորը", base.length]].concat(A.KINDS.map(([id, n]) => [id, n, base.filter(t => t.kind === id).length]).filter(x => x[2]));
+  $("kinds").innerHTML = k.map(([id, n, c]) => `<button class="chip" data-k="${id}" aria-pressed="${fKind === id}">${n} · ${c}</button>`).join("");
+  const b2 = ALL.filter(t => !fKind || t.kind === fKind);
+  $("flags").innerHTML = [["", "Բոլոր նշումները", b2.length, ""], ["risk", FV.risk, b2.filter(t => t.v === "risk").length, "r"], ["warn", FV.warn, b2.filter(t => t.v === "warn").length, "w"]]
+    .map(([id, n, c, cl]) => `<button class="chip ${cl}" data-f="${id}" aria-pressed="${fFlag === id}">${n} · ${c}</button>`).join("");
+}
+$("kinds").onclick = e => { const b = e.target.closest("[data-k]"); if (b) { fKind = b.dataset.k; chips(); filter(); } };
+$("flags").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { fFlag = b.dataset.f; chips(); filter(); } };
+let qT; $("q").oninput = () => { clearTimeout(qT); qT = setTimeout(filter, 200); };
+$("day").onchange = filter;
+
+function filter() {
+  const q = $("q").value.trim().toLowerCase(), d = $("day").value;
+  VIEW = ALL.filter(t => (!fKind || t.kind === fKind) && (!fFlag || t.v === fFlag) && (!d || t.day === d)
+    && (!q || [t.subj, t.subj_ru, t.subj_en, t.cust, t.code, t.note].join(" ").toLowerCase().includes(q)));
+  $("cnt").textContent = `${fmtNum(VIEW.length)} / ${fmtNum(ALL.length)}`;
+  shown = 0; $("list").innerHTML = ""; more();
+}
+function card(t) {
+  const v = t.v === "risk" ? "risk" : "warn", alt = LANG !== "hy" && t["subj_" + LANG] ? `<div class="small muted"><i>${esc(clean(t["subj_" + LANG]))}</i></div>` : "";
+  return `<article class="ncard"><div>
+    <span class="flag ${v}">${FV[v]}</span><span class="meta">${esc(clean(t.code))} · <b>${esc(KIND[t.kind] || "")}</b></span>
+    <h3><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(clean(t.subj))}</a></h3>${alt}
+    <div class="cust">${esc(clean(t.cust))}</div>
+    <div class="why ${v}">${esc(clean(tr(t, "note")))}</div></div>
+    <aside>Հայտերի վերջնաժամկետ<b>${esc(t.dl || "—")}</b>Հրապարակվել է՝ ${fmtDate(t.day)}
+    <a class="btn alt" href="${esc(t.url)}" target="_blank" rel="noopener">Բացել հրավերը ↗</a>
+    <a class="btn alt" href="notice.html?k=${encodeURIComponent(t.kind + ":" + (t.code && t.code !== "—" ? t.code : t.url))}">🤖 Մանրամասն և հարց AI-ին</a>
+    <button class="copy" data-url="${esc(t.url)}">Պատճենել հղումը</button></aside></article>`;
+}
+function more() {
+  const next = VIEW.slice(shown, shown + 50); shown += next.length;
+  $("list").insertAdjacentHTML("beforeend", next.map(card).join("") || (shown ? "" : `<p class="muted" style="margin:22px 0">Այս ֆիլտրերով հայտարարություն չգտնվեց։</p>`));
+  $("more").classList.toggle("hidden", shown >= VIEW.length);
+}
+$("more").onclick = more;
+$("list").onclick = async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = "Պատճենված է ✓"; } catch (_) { prompt("URL", b.dataset.url); }
+};
+
+// blacklist
+let BL = null;
+const norm = s => clean(s).toLowerCase().replace(/[«»"“”().,]/g, " ").replace(/\s+/g, " ").trim();
+async function loadBL() {
+  if (BL) return BL;
+  try { BL = await (await fetch(`${A.DATA_URL}/blacklist.json`, { cache: "no-cache" })).json(); }
+  catch (e) { say($("bmsg"), "Ցուցակը չբեռնվեց։ Փորձեք մի փոքր ուշ։", "err"); return null; }
+  const act = new Set(BL.list.filter(x => x.until >= today).map(x => x.tin || norm(x.n))).size;
+  $("bsrc").innerHTML = `<li><span>Սև ցուցակ՝ <b>${fmtDate(BL.src.list_date)}</b>, գործող արգելքով՝ <b>${fmtNum(act)}</b> մասնակից · <a href="${esc(BL.src.list)}" target="_blank" rel="noopener">ֆայլը</a></span></li>
+    <li><span>Փոխկապակցվածներ՝ <b>${fmtDate(BL.src.aff_date)}</b>, <b>${fmtNum(BL.aff.length)}</b> կազմակերպություն · <a href="${esc(BL.src.aff)}" target="_blank" rel="noopener">ֆայլը</a></span></li>`;
+  return BL;
+}
+$("bf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("bq").value.trim();
+  if (q.length < 3) return say($("bmsg"), "Գրեք ՀՎՀՀ-ն (8 թիվ) կամ անվանման առնվազն 3 տառ։", "err");
+  if (!(await loadBL())) return;
+  const isTin = /^\d{8}$/.test(q), nq = norm(q);
+  const list = BL.list.filter(x => isTin ? x.tin === q : norm(x.n).includes(nq));
+  const aff = BL.aff.filter(x => isTin ? (x.tin === q || x.of_tin === q) : (norm(x.n).includes(nq) || norm(x.of).includes(nq)));
+  const active = list.filter(x => x.until >= today);
+  say($("bmsg"), active.length ? "Կազմակերպությունը սև ցուցակում է։" : aff.length ? "Կազմակերպությունը կապված է սև ցուցակում ներառված մասնակցի հետ։" : list.length ? "Եղել է սև ցուցակում, արգելքը ավարտված է։" : "Սև ցուցակում և փոխկապակցվածների ցուցակում չգտնվեց։",
+    active.length || aff.length ? "err" : "ok");
+  $("bres").innerHTML = (list.length ? `<h3 style="margin-top:22px">Սև ցուցակ</h3><div class="tablewrap"><table><thead><tr><th>Մասնակից</th><th>ՀՎՀՀ</th><th>Մինչև</th><th>Պատվիրատու և ընթացակարգ</th></tr></thead><tbody>` +
+    list.map(x => `<tr class="${x.until >= today ? "hit" : ""}"><td>${esc(clean(x.n))}</td><td>${esc(x.tin || "—")}</td><td>${fmtDate(x.until)}${x.until >= today ? "" : " (ավարտված)"}</td><td class="small">${esc(clean([x.buyer, x.code, x.item].filter(Boolean).join(", ")) || "—")}</td></tr>`).join("") + "</tbody></table></div>" : "") +
+    (aff.length ? `<h3 style="margin-top:22px">Փոխկապակցված կազմակերպություններ</h3><div class="tablewrap"><table><thead><tr><th>Կազմակերպություն</th><th>ՀՎՀՀ</th><th>Կապված է</th></tr></thead><tbody>` +
+    aff.map(x => `<tr><td>${esc(clean(x.n))}</td><td>${esc(x.tin)}</td><td>${esc(clean(x.of))} (${esc(x.of_tin)})</td></tr>`).join("") + "</tbody></table></div>" : "");
+});
+start();
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

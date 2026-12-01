@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ադմին — GnumnerAI</title>
+<meta name="description" content="Ադմին">
+<meta property="og:title" content="Ադմին — GnumnerAI">
+<meta property="og:description" content="Ադմին">
+<meta name="robots" content="noindex">
+
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="admin.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/admin.html" hreflang="ru" lang="ru">Рус</a><a href="en/admin.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>.wrap{max-width:1280px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 20px}
+.kpis .card b{display:block;font-size:28px}#panel .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+#panel .tools label{min-width:200px}td .btn{min-height:36px;padding:6px 12px;font-size:14px}dialog{border:1px solid var(--rule);border-radius:10px;background:var(--sheet);color:var(--ink);max-width:460px;width:92vw}
+dialog::backdrop{background:#0006}</style>
+<div class="wrap">
+<p style="text-align:right;margin:0"><button class="linkbtn" id="out">Դուրս գալ</button></p>
+  <section id="login" class="page hidden">
+    <h1>Ադմինի մուտք</h1>
+    <form id="lf" style="max-width:420px">
+      <label>Էլ. փոստ<input type="email" name="email" required></label>
+      <label>Գաղտնաբառ<input type="password" name="password" required></label>
+      <div><button class="btn" type="submit">Մուտք</button></div>
+      <div class="msg" id="lmsg" role="status"></div>
+    </form>
+  </section>
+  <section id="panel" class="page hidden">
+    <div class="kpis" id="kpis"></div>
+    <div class="tools">
+      <label>Որոնում<input type="text" id="q" placeholder="Անվանում, ՀՎՀՀ, էլ. փոստ"></label>
+      <label>Կարգավիճակ<select id="fs"><option value="">Բոլորը</option><option value="trial">Փորձաշրջան</option><option value="active">Ակտիվ</option><option value="paused">Դադարեցված</option><option value="expired">Ժամկետն անցել է</option><option value="check">Ստուգման կարիք (ՀՎՀՀ, կրկնվող)</option></select></label>
+      <button class="btn alt" id="csv">Ներբեռնել CSV</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Կազմակերպություն</th><th>Կապ</th><th>Ոլորտներ</th><th>Փաթեթ</th><th>Լեզու</th><th>Կարգավիճակ</th><th>Մինչև</th><th>Գրանցվել է</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="msg" id="mmsg" role="status" style="margin-top:12px"></div>
+    <h2 style="margin-top:40px">Հաղորդագրություններ (Կապ էջից)</h2>
+    <div class="tablewrap"><table><thead><tr><th>Ամսաթիվ</th><th>Ումից</th><th>Թեմա</th><th>Հաղորդագրություն</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form id="payf" method="dialog">
+    <h2 id="dlgTitle">Գրանցել վճարում</h2>
+    <label>Ժամկետ<select name="months"><option value="1">1 ամիս</option><option value="3">3 ամիս</option><option value="12">12 ամիս</option></select></label>
+    <label>Գումար (դրամ)<input type="number" name="amount" min="0" required></label>
+    <label>Նշում (հաշվի համար, բանկ և այլն)<input type="text" name="note"></label>
+    <div style="display:flex;gap:10px"><button class="btn accent" value="ok">Հաստատել</button><button class="btn alt" value="cancel" formnovalidate>Չեղարկել</button></div>
+  </form>
+</dialog>
+
+<script>
+const A = APP, $ = id => document.getElementById(id);
+let all = [], cur = null;
+const show = id => ["login", "panel"].forEach(x => $(x).classList.toggle("hidden", x !== id));
+
+async function load() {
+  if (!sb) return show("login");
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return show("login");
+  const { data: isAdm } = await sb.rpc("is_admin");
+  if (!isAdm) { show("login"); return say($("lmsg"), "Այս հաշիվը ադմին չէ։ Ավելացրեք այն admins աղյուսակում (տես INTEGRATION.md)։", "err"); }
+  const { data, error } = await sb.from("subscribers").select("*").order("created_at", { ascending: false });
+  if (error) return say($("mmsg"), error.message, "err");
+  all = data; show("panel"); draw(); loadMsgs();
+}
+async function loadMsgs() {
+  const { data } = await sb.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(100);
+  $("msgs").innerHTML = (data || []).map(m => `<tr style="${m.done ? "opacity:.5" : ""}"><td class="small">${fmtDate(m.created_at.slice(0, 10))}</td>
+    <td><b>${esc(m.name)}</b><br><a class="small" href="mailto:${esc(m.email)}">${esc(m.email)}</a><br><span class="small muted">${esc(m.company)} · ${esc(m.lang)}</span></td>
+    <td class="small">${esc(m.topic)}</td><td class="small" style="white-space:pre-wrap;max-width:46ch">${esc(m.body)}</td>
+    <td><button class="btn alt" data-done="${m.id}" data-v="${!m.done}">${m.done ? "Վերաբացել" : "Պատասխանված"}</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Հաղորդագրություններ չկան</td></tr>`;
+}
+
+function effective(s) {
+  const t = new Date().toISOString().slice(0, 10);
+  if (s.status === "paused") return "paused";
+  if (s.paid_until && s.paid_until >= t) return "active";
+  if (s.trial_until >= t && !s.paid_until) return s.tin_status === "notfound" ? "expired" : "trial";
+  return "expired";
+}
+
+function tinBadge(s) {
+  const m = { ok: ["✓ ռեգիստրում", "var(--ok)"], mismatch: ["≠ անունը տարբեր է", "var(--warn)"], notfound: ["✗ չգտնվեց", "var(--flag)"], pending: ["… ստուգվում է", "var(--ink-2)"], manual: ["✓ ձեռքով", "var(--ok)"], none: ["— առանց ՀՎՀՀ", "var(--ink-2)"] }[s.tin_status || "pending"];
+  return m ? `<span class="small" style="color:${m[1]};font-weight:700">${m[0]}</span>` : "";
+}
+
+function draw() {
+  const q = $("q").value.trim().toLowerCase(), fs = $("fs").value;
+  const needsCheck = s => ["notfound", "mismatch"].includes(s.tin_status) || !!s.dup_of;
+  const list = all.filter(s => (!fs || (fs === "check" ? needsCheck(s) : effective(s) === fs)) && (!q || [s.company, s.tin, s.email, s.phone].join(" ").toLowerCase().includes(q)));
+  const cnt = st => all.filter(s => effective(s) === st).length;
+  const mrr = all.filter(s => effective(s) === "active").reduce((a, s) => a + (s.plan === "year" ? priceOf("year", s) / 12 : priceOf(s.plan, s)), 0);
+  $("kpis").innerHTML = [["Բոլորը", all.length], ["Փորձաշրջան", cnt("trial")], ["Ակտիվ", cnt("active")], ["Ժամկետն անցած", cnt("expired")], ["Ստուգման կարիք", all.filter(needsCheck).length], ["Մեկնարկային գնով", all.filter(s => s.launch).length + " / " + (A.LAUNCH_SEATS || 50)], ["Ամսական եկամուտ", amd(Math.round(mrr))]]
+    .map(([l, v]) => `<div class="card"><span class="muted small">${l}</span><b>${v}</b></div>`).join("");
+  $("rows").innerHTML = list.map(s => {
+    const e = effective(s);
+    return `<tr>
+      <td><b>${esc(s.company)}</b><br><span class="muted small">ՀՎՀՀ ${esc(s.tin)}</span> ${tinBadge(s)}
+        ${s.registry_name ? `<br><span class="small">Ռեգիստր՝ ${esc(s.registry_name)}</span>` : ""}
+        ${s.dup_of ? `<br><span class="small" style="color:var(--flag)">Կրկնվող (${({ tin: "ՀՎՀՀ", phone: "հեռախոս", email: "էլ. հասցե" })[s.dup_of] || s.dup_of})՝ առանց փորձաշրջանի</span>` : ""}
+        ${s.launch ? `<br><span class="small" style="color:var(--stamp)">Մեկնարկային գին մինչև ${fmtDate(s.launch_until)}</span>` : ""}</td>
+      <td>${esc(s.email)}<br><span class="muted small">${esc(s.phone)}</span></td>
+      <td class="small">${(s.categories || []).map(catName).map(esc).join(", ")}</td>
+      <td><select data-plan="${s.id}" aria-label="Փաթեթ">${["month","year","consult","watch","watch_org"].map(p => `<option value="${p}"${p === s.plan ? " selected" : ""}>${planLabel(p)}</option>`).join("")}</select></td>
+      <td>${esc(s.lang || "hy")}${s.telegram_chat_id ? " · TG" : ""}</td>
+      <td><span class="status ${e}">${statusLabel(e)}</span></td>
+      <td>${fmtDate(s.paid_until || s.trial_until)}</td>
+      <td class="small">${fmtDate(s.created_at.slice(0, 10))}</td>
+      <td><button class="btn" data-pay="${s.id}">Վճարում</button> <button class="btn alt" data-trial="${s.id}">+7 օր</button>
+        ${["notfound", "mismatch", "pending"].includes(s.tin_status) ? `<button class="btn alt" data-tinok="${s.id}">ՀՎՀՀ-ն ճիշտ է</button>` : ""}
+        ${s.dup_of ? `<button class="btn alt" data-grant="${s.id}">Տալ փորձաշրջան</button>` : ""}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="9" class="muted">Բաժանորդներ չկան</td></tr>`;
+}
+
+$("rows").addEventListener("click", async e => {
+  const pay = e.target.dataset.pay, tr = e.target.dataset.trial, tinok = e.target.dataset.tinok, grant = e.target.dataset.grant;
+  if (tinok) { const { error } = await sb.rpc("admin_set_tin_status", { p_subscriber: tinok, p_status: "manual" }); say($("mmsg"), error ? error.message : "ՀՎՀՀ-ն հաստատված է։", error ? "err" : "ok"); return load(); }
+  if (grant) { const { error } = await sb.rpc("admin_grant_trial", { p_subscriber: grant, p_days: 7 }); say($("mmsg"), error ? error.message : "Տրվեց 7 օր փորձաշրջան։", error ? "err" : "ok"); return load(); }
+  if (pay) {
+    cur = all.find(s => s.id === pay);
+    const f = $("payf"); f.months.value = cur.plan === "year" ? "12" : "1";
+    f.amount.value = priceOf(cur.plan, cur); f.note.value = "";
+    $("dlgTitle").textContent = "Վճարում՝ " + cur.company;
+    $("dlg").showModal();
+  }
+  if (tr) {
+    const s = all.find(x => x.id === tr);
+    const base = new Date(Math.max(Date.now(), new Date(s.trial_until).getTime()));
+    base.setDate(base.getDate() + 7);
+    const { error } = await sb.rpc("admin_set_status", { p_subscriber: tr, p_status: "trial", p_trial_until: base.toISOString().slice(0, 10) });
+    say($("mmsg"), error ? error.message : "Փորձաշրջանը երկարացվեց 7 օրով։", error ? "err" : "ok"); load();
+  }
+});
+$("payf").months.onchange = e => { const monthly = ["consult", "watch", "watch_org"].includes(cur.plan), per = priceOf(monthly ? cur.plan : "month", cur); $("payf").amount.value = e.target.value === "12" && !monthly ? priceOf("year", cur) : per * +e.target.value; };
+$("dlg").addEventListener("close", async () => {
+  if ($("dlg").returnValue !== "ok" || !cur) return;
+  const f = $("payf");
+  const { data, error } = await sb.rpc("admin_mark_paid", { p_subscriber: cur.id, p_months: +f.months.value, p_amount: +f.amount.value, p_note: f.note.value });
+  say($("mmsg"), error ? error.message : `${cur.company}՝ վճարված է մինչև ${fmtDate(data)}։`, error ? "err" : "ok");
+  load();
+});
+$("rows").addEventListener("change", async e => {
+  const id = e.target.dataset.plan; if (!id) return;
+  const { error } = await sb.rpc("admin_set_plan", { p_subscriber: id, p_plan: e.target.value });
+  say($("mmsg"), error ? error.message : "Փաթեթը փոխված է։", error ? "err" : "ok"); load();
+});
+$("msgs").addEventListener("click", async e => {
+  const id = e.target.dataset.done; if (!id) return;
+  await sb.rpc("admin_contact_done", { p_id: +id, p_done: e.target.dataset.v === "true" }); loadMsgs();
+});
+$("q").oninput = draw; $("fs").onchange = draw;
+$("csv").onclick = () => {
+  const head = ["company", "tin", "tin_status", "registry_name", "dup_of", "launch", "email", "phone", "plan", "lang", "status", "paid_until", "trial_until", "categories", "created_at"];
+  const rows = all.map(s => head.map(h => `"${String(h === "status" ? effective(s) : Array.isArray(s[h]) ? s[h].join(";") : s[h] ?? "").replace(/"/g, '""')}"`).join(","));
+  const blob = new Blob(["﻿" + [head.join(","), ...rows].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "subscribers.csv"; a.click();
+};
+$("lf").addEventListener("submit", async e => {
+  e.preventDefault(); if (!sb) return say($("lmsg"), notConfigured, "err");
+  const d = Object.fromEntries(new FormData(e.target));
+  const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
+  if (error) return say($("lmsg"), "Էլ. փոստը կամ գաղտնաբառը սխալ է։", "err");
+  load();
+});
+$("out").onclick = async () => { if (sb) await sb.auth.signOut(); show("login"); };
+load();
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

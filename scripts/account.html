@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Իմ էջը — GnumnerAI</title>
+<meta name="description" content="Բաժանորդի էջ">
+<meta property="og:title" content="Իմ էջը — GnumnerAI">
+<meta property="og:description" content="Բաժանորդի էջ">
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="hy" href="account.html"><link rel="alternate" hreflang="ru" href="ru/account.html"><link rel="alternate" hreflang="en" href="en/account.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="account.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/account.html" hreflang="ru" lang="ru">Рус</a><a href="en/account.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>.note{border-left:4px solid var(--stamp);background:var(--sheet);padding:10px 14px;margin:10px 0;max-width:760px;font-size:15.5px}.note.bad{border-color:var(--flag)}
+#acc section.page{padding:clamp(24px,4vw,40px) 0;border-bottom:1px solid var(--rule)} #acc h2{font-size:clamp(26px,3vw,34px)}</style>
+<div class="wrap">
+  <section id="login" class="page hidden">
+    <h1>Մուտք</h1>
+    <form id="lf" style="max-width:420px">
+      <label>Էլ. փոստ<input type="email" name="email" required autocomplete="email"></label>
+      <label>Գաղտնաբառ<input type="password" name="password" required autocomplete="current-password"></label>
+      <div><button class="btn" type="submit">Մուտք գործել</button></div>
+      <p class="small"><button type="button" class="linkbtn" id="forgot">Մոռացե՞լ եք գաղտնաբառը</button> · <a href="signup.html">Գրանցվել</a></p>
+      <div class="msg" id="lmsg" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section id="reset" class="page hidden">
+    <h1>Նոր գաղտնաբառ</h1>
+    <form id="rf" style="max-width:420px">
+      <label>Նոր գաղտնաբառ (առնվազն 8 նիշ)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <div><button class="btn" type="submit">Պահպանել</button></div>
+      <div class="msg" id="rmsg" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <div id="acc" class="hidden">
+    <section class="page">
+      <h1 id="hello">Իմ էջը</h1>
+      <p><span class="status" id="st"></span> <span class="muted" id="stline"></span></p>
+      <div id="notes"></div>
+      <p><button class="btn alt" id="pause"></button> <button class="btn alt" id="out">Դուրս գալ</button></p>
+    </section>
+
+    <section class="page" id="channels">
+      <h2>Ծանուցումներ</h2>
+      <div class="row2" style="max-width:640px;margin-bottom:12px">
+        <label>Ծանուցումների լեզու<select id="nlang"></select></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="emailOn"><span>Ստանալ էլ. փոստով</span></label>
+      <label class="chk"><input type="checkbox" id="weeklyOn"><span>Կիրակի օրերին ստանալ շաբաթվա ամփոփում (բաց հայտերը՝ ըստ վերջնաժամկետի)</span></label>
+      <div class="card hidden" id="ccBox" style="margin-top:12px">
+        <h3>Լրացուցիչ հասցեներ</h3>
+        <p class="muted small">Կազմակերպության փաթեթ. ծանուցումները կգան նաև այս հասցեներին (մինչև 5, յուրաքանչյուրը նոր տողում)։</p>
+        <form id="ccf"><textarea id="cc" rows="4"></textarea><div style="margin-top:8px"><button class="btn" type="submit">Պահպանել</button></div></form>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>Telegram</h3>
+        <p class="muted" id="tgline"></p>
+        <p><a class="btn accent" id="tgbtn" target="_blank" rel="noopener">Միացնել Telegram</a> <button class="btn alt hidden" id="tgoff">Անջատել</button></p>
+        <p class="small muted">Սեղմեք կոճակը, Telegram-ում սեղմեք «Start», և 30 րոպեի ընթացքում բոտը կհաստատի միացումը։</p>
+      </div>
+      <div class="msg" id="chmsg" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="page" id="flagged">
+      <h2>Մոնիտորինգ</h2>
+      <p class="muted" style="max-width:760px">Բոլոր ոլորտների նշված հայտարարությունները՝ ֆիլտրերով և որոնումով, ինչպես նաև սև ցուցակի ստուգում ըստ ՀՎՀՀ-ի կամ անվանման։</p>
+      <p><a class="btn accent" href="monitor.html">Նշված հայտարարություններ</a> <a class="btn alt" href="monitor.html#bl">Սև ցուցակի ստուգում</a></p>
+    </section>
+
+    <section class="page" id="tracked">
+      <h2>Ընթացակարգեր, որոնց մասնակցում եմ</h2>
+      <p class="muted">Ծանուցման մեջ սեղմեք «Մասնակցում եմ», և վերջնաժամկետից մեկ օր առաջ հիշեցում կստանաք։</p>
+      <div class="tablewrap"><table><thead><tr><th>Ընթացակարգ</th><th>Պատվիրատու</th><th>Վերջնաժամկետ</th><th></th></tr></thead><tbody id="trows"></tbody></table></div>
+    </section>
+
+    <section class="page" id="partnersBox">
+      <h2>Գործընկերներ և ենթակապալառուներ</h2>
+      <p class="muted">Գրեք նրանց ՀՎՀՀ-ները (յուրաքանչյուրը նոր տողում)։ Եթե նրանցից որևէ մեկը ներառվի սև ցուցակում կամ փոխկապակցված անձանց ցուցակում, կտեղեկացնենք առավոտյան ծանուցման մեջ։</p>
+      <form id="parf">
+        <label>ՀՎՀՀ-ներ<textarea id="partners" rows="5"></textarea></label>
+        <div><button class="btn" type="submit">Պահպանել</button> <a class="btn alt" href="tools.html#bl">Ստուգել հիմա</a></div>
+        <div class="msg" id="parmsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="page hidden" id="clientsBox">
+      <h2>Հաճախորդներ</h2>
+      <p class="muted">Խորհրդատուի փաթեթ. յուրաքանչյուր հաճախորդի համար ընտրեք իր ոլորտները։ Ծանուցման մեջ հայտարարությունները կլինեն խմբավորված ըստ հաճախորդների։ Առավելագույնը՝ <span id="climit"></span>.</p>
+      <div id="clist"></div>
+      <form id="cf" class="card" style="margin-top:16px">
+        <h3 id="cfTitle">Նոր հաճախորդ</h3>
+        <input type="hidden" name="id">
+        <div class="row2"><label>Անվանում<input type="text" name="company" required></label><label>ՀՎՀՀ<input type="text" name="tin" maxlength="8" inputmode="numeric"></label></div>
+        <div class="row2"><label>Հաճախորդի էլ. փոստ<input type="email" name="email"></label>
+          <label class="chk" style="align-self:end"><input type="checkbox" name="send_copy"><span>Ուղարկել ծանուցումները նաև հաճախորդին՝ իմ անունով</span></label></div>
+        <fieldset><legend>Ոլորտներ</legend><div class="chks" id="ccats"></div></fieldset>
+        <fieldset><legend>Ընթացակարգի տեսակներ</legend><div class="chks" id="ckinds"></div></fieldset>
+        <label>Հաճախորդի գործընկերների ՀՎՀՀ-ներ (սև ցուցակի ահազանգերի համար, յուրաքանչյուրը նոր տողում)<textarea name="partners" rows="3"></textarea></label>
+        <div><button class="btn" type="submit">Պահպանել հաճախորդին</button> <button class="btn alt" type="button" id="cnew">Մաքրել</button></div>
+        <div class="msg" id="cmsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="page" id="paybox">
+      <h2>Վճարում</h2>
+      <p class="muted" id="payline"></p>
+      <div class="card" id="inv"></div>
+      <h3 style="margin-top:20px">Վճարումների պատմություն</h3>
+      <div class="tablewrap"><table><thead><tr><th>Ամսաթիվ</th><th>Գումար</th><th>Ժամկետ</th></tr></thead><tbody id="pays"></tbody></table></div>
+    </section>
+
+    <section class="page">
+      <h2>Կարգավորումներ</h2>
+      <form id="pf">
+        <div class="row2">
+          <label>Կազմակերպություն<input type="text" name="company"></label>
+          <label>ՀՎՀՀ<input type="text" name="tin" inputmode="numeric" maxlength="8"></label>
+          <label>Հեռախոս<input type="tel" name="phone" required></label>
+        </div>
+        <fieldset id="catsBox"><legend>Ոլորտներ</legend><div class="chks" id="cats"></div></fieldset>
+        <fieldset><legend>Ընթացակարգի տեսակներ</legend><div class="chks" id="kinds"></div></fieldset>
+        <label class="chk" id="onlyFl"><input type="checkbox" name="only_flagged"><span>Ուղարկել միայն այն հայտարարությունները, որոնց բնութագիրը նշված է որպես խտրական կամ կասկածելի</span></label>
+        <div><button class="btn" type="submit">Պահպանել</button></div>
+        <div class="msg" id="pmsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="page">
+      <h2>Վերջին ծանուցումները</h2>
+      <div class="tablewrap"><table><thead><tr><th>Օր</th><th>Հայտարարություններ</th></tr></thead><tbody id="sends"></tbody></table></div>
+    </section>
+  </div>
+</div>
+<script>
+const A = APP, $ = id => document.getElementById(id);
+let me = null;
+const show = id => ["login", "reset", "acc"].forEach(x => $(x).classList.toggle("hidden", x !== id));
+const T = {
+  notFound: "Բաժանորդագրությունը չգտնվեց.",
+  noPays: "Վճարումներ դեռ չկան",
+  noSends: "Ծանուցումներ դեռ չեն ուղարկվել",
+  months: "ամիս",
+  saved: "Պահպանված է։",
+  fail: "Չստացվեց պահպանել.",
+  oneCat: "Ընտրեք առնվազն մեկ ոլորտ։",
+  oneKind: "Ընտրեք առնվազն մեկ տեսակ։"
+};
+
+async function load() {
+  if (!sb) { show("login"); return say($("lmsg"), notConfigured, "err"); }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return show("login");
+  const next = new URLSearchParams(location.search).get("next");   // only known pages, never an outside address
+  if (next === "monitor" || next === "monitor-bl") { location.replace("monitor.html" + (next === "monitor-bl" ? "#bl" : "")); return; }
+  if (next === "notice" && qs("k")) { location.replace("notice.html?k=" + encodeURIComponent(qs("k"))); return; }
+  const { data, error } = await sb.from("subscribers").select("*").eq("id", session.user.id).maybeSingle();
+  if (error || !data) { show("login"); return say($("lmsg"), T.notFound + " " + (error ? error.message : ""), "err"); }
+  me = data; show("acc"); render();
+  loadExtras();
+  const [{ data: pays }, { data: sends }] = await Promise.all([
+    sb.from("payments").select("*").order("paid_at", { ascending: false }),
+    sb.from("sends").select("*").order("day", { ascending: false }).limit(14)
+  ]);
+  $("pays").innerHTML = (pays || []).map(p => `<tr><td>${fmtDate(p.paid_at.slice(0, 10))}</td><td>${amd(p.amount)}</td><td>${p.months} ${T.months}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">${T.noPays}</td></tr>`;
+  $("sends").innerHTML = (sends || []).map(s => `<tr><td>${fmtDate(s.day)}</td><td>${s.n}</td></tr>`).join("") || `<tr><td colspan="2" class="muted">${T.noSends}</td></tr>`;
+}
+
+function render() {
+  const today = new Date().toISOString().slice(0, 10);
+  $("hello").textContent = me.company || "Իմ էջը";
+  $("st").textContent = statusLabel(me.status); $("st").className = "status " + me.status;
+  const line = me.status === "active" ? `Վճարված է մինչև ${fmtDate(me.paid_until)}` :
+    me.status === "trial" ? `Փորձաշրջանը տևում է մինչև ${fmtDate(me.trial_until)}` :
+    me.status === "paused" ? "Ծանուցումները դադարեցված են" : "Ծանուցումները չեն ուղարկվում, քանի որ ժամկետն անցել է";
+  $("stline").textContent = line + " · " + planLabel(me.plan) + " · " + me.email;
+  const w = isWatch(me.plan);
+  ["catsBox", "onlyFl", "partnersBox", "tracked"].forEach(id => $(id).classList.toggle("hidden", w));
+  $("pause").textContent = me.status === "paused" ? "Վերսկսել ծանուցումները" : "Դադարեցնել ծանուցումները";
+  const needPay = me.status !== "active" || (me.paid_until && me.paid_until < today);
+  $("payline").textContent = needPay ? "Շարունակելու համար կատարեք բանկային փոխանցում ստորև նշված տվյալներով։" : "Ժամկետը երկարացնելու համար կատարեք նոր փոխանցում նույն տվյալներով։";
+  $("inv").innerHTML = invoiceHtml(me);
+  const notes = [];
+  const dupWhat = { tin: "ՀՎՀՀ-ով", phone: "հեռախոսահամարով", email: "էլ. հասցեով" }[me.dup_of];
+  if (dupWhat && !me.paid_until) notes.push(["bad", `Անվճար փորձաշրջանն այս ${dupWhat} արդեն օգտագործվել է։ Ծանուցումները սկսելու համար կատարեք վճարում ստորև։`]);
+  if (me.tin_status === "pending") notes.push(["", "ՀՎՀՀ-ն ստուգվում է պետական ռեգիստրում (մինչև 30 րոպե)։"]);
+  if (me.tin_status === "notfound") notes.push(["bad", "ՀՎՀՀ-ն չգտնվեց պետական ռեգիստրում (e-register.moj.am), ուստի փորձաշրջանի ծանուցումները դադարեցված են։ Ստուգեք այն ստորև՝ «Կարգավորումներ»-ում։ Եթե անհատ ձեռնարկատեր եք (ԱՁ), գրեք մեզ «Կապ» էջից, և ձեռքով կհաստատենք։"]);
+  if (["ok", "mismatch", "manual"].includes(me.tin_status) && me.registry_name) notes.push(["", `Պետական ռեգիստրում՝ <b>${esc(me.registry_name)}</b>`]);
+  if (hasLaunch(me)) notes.push(["", `Ձեզ համար գործում է մեկնարկային գինը մինչև ${fmtDate(me.launch_until)}`]);
+  $("notes").innerHTML = notes.map(([k, t]) => `<div class="note ${k}">${t}</div>`).join("");
+  const f = $("pf");
+  f.company.value = me.company; f.tin.value = me.tin; f.phone.value = me.phone; f.only_flagged.checked = me.only_flagged;
+  checkboxes($("cats"), A.CATEGORIES, "cat", me.categories || []);
+  checkboxes($("kinds"), A.KINDS, "kind", me.kinds || []);
+}
+
+$("lf").addEventListener("submit", async e => {
+  e.preventDefault(); if (!sb) return say($("lmsg"), notConfigured, "err");
+  const d = Object.fromEntries(new FormData(e.target));
+  say($("lmsg"), "Մուտք ենք գործում…");
+  const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
+  if (error) return say($("lmsg"), /confirm/i.test(error.message) ? "Նախ հաստատեք էլ. փոստը՝ սեղմելով նամակի հղումը։" : "Էլ. փոստը կամ գաղտնաբառը սխալ է։", "err");
+  say($("lmsg"), ""); load();
+});
+$("forgot").onclick = async () => {
+  if (!sb) return say($("lmsg"), notConfigured, "err");
+  const email = $("lf").email.value.trim();
+  if (!email) return say($("lmsg"), "Նախ գրեք ձեր էլ. փոստը։", "err");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("account.html", location.href).href });
+  say($("lmsg"), error ? error.message : "Եթե այս հասցեով գրանցում կա, ուղարկեցինք վերականգնման հղում։", error ? "err" : "ok");
+};
+$("rf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pw = e.target.password.value;
+  if (pw.length < 8) return say($("rmsg"), "Առնվազն 8 նիշ։", "err");
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) return say($("rmsg"), T.fail + " " + error.message, "err");
+  say($("rmsg"), "Գաղտնաբառը փոխված է։", "ok"); setTimeout(load, 800);
+});
+$("pf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, cats = checked(f, "cat"), kinds = checked(f, "kind");
+  if (!cats.length && !isWatch(me.plan)) return say($("pmsg"), T.oneCat, "err");
+  if (!kinds.length) return say($("pmsg"), T.oneKind, "err");
+  if (!phoneOk(f.phone.value)) return say($("pmsg"), "Նշեք հեռախոսահամարը (առնվազն 8 թիվ)։", "err");
+  const { error } = await sb.rpc("update_my_prefs", { p_company: f.company.value.trim(), p_tin: f.tin.value.trim(), p_phone: f.phone.value.trim(), p_categories: cats, p_kinds: kinds, p_only_flagged: f.only_flagged.checked });
+  say($("pmsg"), error ? T.fail + " " + error.message : T.saved, error ? "err" : "ok");
+  if (!error) load();
+});
+$("pause").onclick = async () => { const { error } = await sb.rpc("set_my_paused", { p_paused: me.status !== "paused" }); if (!error) load(); };
+$("out").onclick = async () => { await sb.auth.signOut(); show("login"); };
+
+async function loadExtras() {
+  $("nlang").innerHTML = A.NOTIFY_LANGS.map(([v, n]) => `<option value="${v}"${v === (me.lang || "hy") ? " selected" : ""}>${n}</option>`).join("");
+  $("emailOn").checked = me.email_on !== false;
+  $("weeklyOn").checked = me.weekly_on !== false;
+  $("ccBox").classList.toggle("hidden", me.plan !== "watch_org");
+  $("cc").value = (me.cc || []).join("\n");
+  if (w) $("channels").before($("flagged"));
+  const bot = A.TELEGRAM_BOT && A.TELEGRAM_BOT.indexOf("ԼՐԱՑՆԵԼ") < 0 ? A.TELEGRAM_BOT : "";
+  if (me.telegram_chat_id) { $("tgline").textContent = "Միացված է։ Ծանուցումները գալիս են Telegram-ով։"; $("tgbtn").classList.add("hidden"); $("tgoff").classList.remove("hidden"); }
+  else if (bot) { $("tgline").textContent = "Միացված չէ։"; $("tgbtn").href = `https://t.me/${bot}?start=${me.tg_token}`; $("tgbtn").classList.remove("hidden"); $("tgoff").classList.add("hidden"); }
+  else { $("tgline").textContent = "Telegram-ը դեռ հասանելի չէ։"; $("tgbtn").classList.add("hidden"); }
+  const { data: tr } = await sb.from("tracked").select("*").order("dl", { ascending: true });
+  $("trows").innerHTML = (tr || []).map(t => `<tr><td><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.subj)}</a><br><span class="small muted">${esc(t.code)}</span></td>
+    <td class="small">${esc(t.cust)}</td><td>${esc(t.dl)}${t.reminded ? " ✓" : ""}</td><td><button class="linkbtn" data-untrack="${t.id}">Հեռացնել</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Դեռ չկան։ Ծանուցման մեջ սեղմեք «Մասնակցում եմ»։</td></tr>`;
+  $("partners").value = (me.partners || []).join("\n");
+  if (me.plan === "consult") {
+    $("clientsBox").classList.remove("hidden"); $("climit").textContent = A.CONSULT_CLIENTS;
+    checkboxes($("ccats"), A.CATEGORIES, "ccat", []); checkboxes($("ckinds"), A.KINDS, "ckind", A.KINDS.map(k => k[0]));
+    const { data: cl } = await sb.from("clients").select("*").order("created_at");
+    window.CLIENTS = cl || [];
+    $("clist").innerHTML = CLIENTS.length ? `<div class="tablewrap"><table><thead><tr><th>Հաճախորդ</th><th>Ոլորտներ</th><th></th></tr></thead><tbody>` +
+      CLIENTS.map(c => `<tr><td><b>${esc(c.company)}</b><br><span class="small muted">${esc(c.tin)}</span></td><td class="small">${c.categories.map(catName).map(esc).join(", ")}${c.send_copy && c.email ? `<br>✉ ${esc(c.email)}` : ""}</td>
+      <td><button class="linkbtn" data-cedit="${c.id}">Խմբագրել</button> · <button class="linkbtn" data-cdel="${c.id}">Ջնջել</button></td></tr>`).join("") + "</tbody></table></div>"
+      : `<p class="muted">Հաճախորդներ դեռ չկան։</p>`;
+  }
+}
+$("nlang").onchange = async e => {
+  const { error } = await sb.rpc("set_lang", { p_lang: e.target.value });
+  say($("chmsg"), error ? T.fail + " " + error.message : "Ծանուցումների լեզուն փոխված է։", error ? "err" : "ok");
+  if (!error) me.lang = e.target.value;
+};
+$("emailOn").onchange = async e => {
+  const { error } = await sb.rpc("set_channels", { p_email: e.target.checked });
+  say($("chmsg"), error ? error.message : (e.target.checked ? "Էլ. նամակները միացված են։" : "Էլ. նամակները անջատված են։"), error ? "err" : "ok");
+};
+$("weeklyOn").onchange = async e => {
+  const { error } = await sb.rpc("set_weekly", { p_on: e.target.checked });
+  say($("chmsg"), error ? error.message : (e.target.checked ? "Շաբաթվա ամփոփումը միացված է։" : "Շաբաթվա ամփոփումը անջատված է։"), error ? "err" : "ok");
+};
+$("ccf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const list = $("cc").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  const bad = list.filter(x => !/^\S+@\S+\.\S+$/.test(x));
+  if (bad.length) return say($("chmsg"), "Ստուգեք հասցեները՝ " + bad.join(", "), "err");
+  if (list.length > A.WATCH_CC) return say($("chmsg"), "Առավելագույնը 5 հասցե։", "err");
+  const { data, error } = await sb.rpc("set_cc", { p_emails: list });
+  say($("chmsg"), error ? T.fail + " " + error.message : `${T.saved} (${data})`, error ? "err" : "ok");
+});
+$("tgoff").onclick = async () => { await sb.rpc("unlink_telegram"); load(); };
+$("trows").addEventListener("click", async e => { const id = e.target.dataset.untrack; if (id) { await sb.rpc("untrack_notice", { p_id: +id }); loadExtras(); } });
+$("parf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const tins = $("partners").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  const bad = tins.filter(t => !/^\d{8}$/.test(t));
+  if (bad.length) return say($("parmsg"), "Ստուգեք ՀՎՀՀ-ները (8 թիվ)՝ " + bad.join(", "), "err");
+  const { error } = await sb.rpc("set_partners", { p_tins: tins });
+  say($("parmsg"), error ? error.message : `${T.saved} (${tins.length})`, error ? "err" : "ok");
+});
+const cf = $("cf");
+function clientForm(c) {
+  cf.id.value = c ? c.id : ""; cf.company.value = c ? c.company : ""; cf.tin.value = c ? c.tin : "";
+  cf.email.value = c ? (c.email || "") : ""; cf.send_copy.checked = !!(c && c.send_copy); cf.partners.value = c ? (c.partners || []).join("\n") : "";
+  checkboxes($("ccats"), A.CATEGORIES, "ccat", c ? c.categories : []); checkboxes($("ckinds"), A.KINDS, "ckind", c ? c.kinds : A.KINDS.map(k => k[0]));
+  $("cfTitle").textContent = c ? "Խմբագրել՝ " + c.company : "Նոր հաճախորդ";
+}
+$("cnew").onclick = () => clientForm(null);
+$("clist").addEventListener("click", async e => {
+  if (e.target.dataset.cedit) { clientForm(CLIENTS.find(c => c.id == e.target.dataset.cedit)); cf.scrollIntoView({ behavior: "smooth" }); }
+  if (e.target.dataset.cdel) { await sb.rpc("delete_client", { p_id: +e.target.dataset.cdel }); loadExtras(); }
+});
+cf.addEventListener("submit", async e => {
+  e.preventDefault();
+  const cats = checked(cf, "ccat"), kinds = checked(cf, "ckind");
+  if (!cf.company.value.trim()) return say($("cmsg"), "Նշեք անվանումը։", "err");
+  if (!cats.length) return say($("cmsg"), T.oneCat, "err");
+  if (cf.send_copy.checked && !/^\S+@\S+\.\S+$/.test(cf.email.value.trim())) return say($("cmsg"), "Նշեք հաճախորդի էլ. փոստը։", "err");
+  const partners = cf.partners.value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  const badP = partners.filter(t => !/^\d{8}$/.test(t));
+  if (badP.length) return say($("cmsg"), "Ստուգեք ՀՎՀՀ-ները (8 թիվ)՝ " + badP.join(", "), "err");
+  const { error } = await sb.rpc("upsert_client", { p_id: cf.id.value ? +cf.id.value : null, p_company: cf.company.value.trim(), p_tin: cf.tin.value.trim(), p_categories: cats, p_kinds: kinds,
+    p_email: cf.email.value.trim(), p_send_copy: cf.send_copy.checked, p_partners: partners });
+  if (error) return say($("cmsg"), /limit/.test(error.message) ? "Հասել եք հաճախորդների առավելագույն քանակին։" : error.message, "err");
+  say($("cmsg"), T.saved, "ok"); clientForm(null); loadExtras();
+});
+
+const recovering = /type=recovery/.test(location.hash);
+if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === "PASSWORD_RECOVERY") show("reset"); });
+if (recovering) show("reset"); else load();
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

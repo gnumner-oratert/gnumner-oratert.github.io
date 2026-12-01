@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Գներ — GnumnerAI</title>
+<meta name="description" content="Ամսական, տարեկան և խորհրդատուի փաթեթներ։ Բոլոր ոլորտներն ու հնարավորությունները՝ բոլոր փաթեթներում։ 7 օր անվճար։">
+<meta property="og:title" content="Գներ — GnumnerAI">
+<meta property="og:description" content="Ամսական, տարեկան և խորհրդատուի փաթեթներ։ Բոլոր ոլորտներն ու հնարավորությունները՝ բոլոր փաթեթներում։ 7 օր անվճար։">
+
+<link rel="alternate" hreflang="hy" href="pricing.html"><link rel="alternate" hreflang="ru" href="ru/pricing.html"><link rel="alternate" hreflang="en" href="en/pricing.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" aria-current="page" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="pricing.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/pricing.html" hreflang="ru" lang="ru">Рус</a><a href="en/pricing.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<div class="wrap">
+  <header class="phead">
+    <h1>Մեկ գին՝ բոլոր հնարավորություններով</h1>
+    <p class="lede">Ոչ մի «պրեմիում» սահմանափակում. ոլորտների քանակը, Telegram-ը, նախկին գները և հիշեցումները հասանելի են բոլոր փաթեթներում։ Առաջին <span data-trial>7</span> օրն անվճար է։</p>
+  </header>
+
+  <div class="offer" data-launch-box>
+    <b>Մեկնարկային առաջարկ.</b> առաջին <span data-seats-total>50</span> բաժանորդները վճարում են ավելի ցածր գին ամբողջ 12 ամիս։
+    <span data-seats-line hidden>Մնացել է՝ <b data-seats></b></span>
+  </div>
+
+  <div class="plans">
+    <div class="plan"><h3>Ամսական</h3><div class="price" data-price="month"></div><div class="launch" data-launch-box>Մեկնարկային գին՝ <b data-launch="month"></b></div><div class="per">ամսական</div>
+      <ul><li>Ցանկացած քանակի ոլորտ</li><li>Էլ. փոստ և Telegram</li><li>Ծանուցումներ հայերեն, ռուսերեն կամ անգլերեն</li><li>Նախկին գներ, հիշեցումներ, սև ցուցակ</li></ul>
+      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=month">Ընտրել</a></p></div>
+    <div class="plan best"><h3>Տարեկան <span class="save" id="save"></span></h3><div class="price" data-price="year"></div><div class="launch" data-launch-box>Մեկնարկային գին՝ <b data-launch="year"></b></div><div class="per">տարեկան մեկ վճարումով</div>
+      <ul><li>Նույնը, ինչ ամսականում</li><li>Մեկ հաշիվ-ապրանքագիր տարին</li><li>Ավելի քիչ, քան 9 ամսվա գինը</li></ul>
+      <p style="margin-top:18px"><a class="btn accent" href="signup.html?plan=year">Ընտրել</a></p></div>
+    <div class="plan"><h3>Խորհրդատու</h3><div class="price" data-price="consult"></div><div class="launch" data-launch-box>Մեկնարկային գին՝ <b data-launch="consult"></b></div><div class="per">ամսական</div>
+      <ul><li>Մինչև <span data-clients>15</span> հաճախորդ ընկերություն</li><li>Յուրաքանչյուրի համար՝ իր ոլորտները</li><li>Մեկ ծանուցում՝ խմբավորված ըստ հաճախորդների</li><li>Ծանուցում անմիջապես հաճախորդին՝ ձեր անունով</li><li>Ամսական հաշվետվություն ըստ հաճախորդների</li></ul>
+      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=consult">Ընտրել</a></p></div>
+  </div>
+
+  <section aria-labelledby="watch-h" id="monitoring">
+    <h2 id="watch-h">Մոնիտորինգ՝ լրագրողների, ՀԿ-ների և իրավաբանների համար</h2>
+    <p class="lede" style="max-width:760px">Բոլոր ոլորտների այն հայտարարությունները, որոնց բնութագրում ավտոմատ ստուգումը գտել է հնարավոր սահմանափակող պահանջ (կոնկրետ ապրանքանիշ առանց «կամ համարժեք»-ի, չափազանց նեղ պայմաններ և այլն)՝ պատճառի բացատրությամբ։ Ամեն առավոտ՝ էլ. փոստով և Telegram-ով, կիրակի օրերին՝ շաբաթվա ամփոփում, իսկ ձեր էջում՝ Մոնիտորինգի էջը (բոլոր նշումները ֆիլտրերով և որոնումով) և սև ցուցակի ստուգումը։</p>
+    <div class="offer" data-launch-box data-w>
+      <b>Մեկնարկային առաջարկ.</b> Մոնիտորինգի առաջին 50 բաժանորդները վճարում են ավելի ցածր գին ամբողջ 12 ամիս։
+      <span data-seats-line data-w hidden>Մնացել է՝ <b data-seats data-w></b></span>
+    </div>
+    <div class="plans">
+      <div class="plan"><h3>Անհատ</h3><div class="price" data-price="watch"></div><div class="launch" data-launch-box data-w>Մեկնարկային գին՝ <b data-launch="watch"></b></div><div class="per">ամսական</div>
+        <ul><li>Լրագրող, իրավաբան, փորձագետ</li><li>Մեկ էլ. հասցե և Telegram</li><li>Ամենօրյա ծանուցում և շաբաթվա ամփոփում</li><li>Մոնիտորինգի էջ՝ ֆիլտրերով և որոնումով</li><li>Սև ցուցակի ստուգում ըստ ՀՎՀՀ-ի կամ անվանման</li></ul>
+        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch">Ընտրել</a></p></div>
+      <div class="plan"><h3>Կազմակերպություն</h3><div class="price" data-price="watch_org"></div><div class="launch" data-launch-box data-w>Մեկնարկային գին՝ <b data-launch="watch_org"></b></div><div class="per">ամսական</div>
+        <ul><li>Խմբագրություն, ՀԿ, իրավաբանական ընկերություն</li><li>Մինչև 6 էլ. հասցե (ձերը և ևս 5)</li><li>Ամենօրյա ծանուցում և շաբաթվա ամփոփում</li><li>Մոնիտորինգի էջ և սև ցուցակի ստուգում</li><li>Պաշտոնական հաշիվ-ապրանքագիր</li></ul>
+        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch_org">Ընտրել</a></p></div>
+    </div>
+    <p class="small muted" style="max-width:760px;margin-top:18px">Մոնիտորինգը չի ներառում ոլորտներով զտում, նախկին գներ, հիշեցումներ և պատվիրատուին նամակի պատրաստում. դրանք մատակարարների փաթեթներում են։ Նշումը ավտոմատ (AI) գնահատական է, ոչ թե իրավական եզրակացություն կամ խախտման փաստ. հրապարակելուց առաջ ստուգեք հրավերի բնօրինակը։</p>
+  </section>
+
+  <section aria-labelledby="cmp-h">
+    <h2 id="cmp-h">Մատակարարների փաթեթներում ներառված է</h2>
+    <div class="tablewrap"><table class="cmp">
+      <thead><tr><th></th><th>Ամսական</th><th>Տարեկան</th><th>Խորհրդատու</th></tr></thead>
+      <tbody>
+        <tr><th>Գնանշման հարցումներ, մրցույթներ, աճուրդներ</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Բոլոր 19 ոլորտները</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Էլ. փոստ և Telegram</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Ծանուցման լեզվի ընտրություն</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Խտրական բնութագրերի նշում և նամակներ</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Նախկին հաղթող գներ</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Կիրակնօրյա ամփոփում</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Հիշեցումներ և օրացույց</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Սպասվող գնումներ</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Սև ցուցակ և գործընկերների ահազանգ</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Մի քանի հաճախորդ ընկերություն</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+        <tr><th>Ծանուցում անմիջապես հաճախորդին</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+        <tr><th>Ամսական հաշվետվություն ըստ հաճախորդների</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="pay-h" style="padding-top:0">
+    <h2 id="pay-h">Ինչպես է կատարվում վճարումը</h2>
+    <ol class="steps">
+      <li><h3>Փորձաշրջան</h3><p class="muted"><span data-trial>7</span> օր՝ առանց քարտի և առանց պարտավորության։ Մեկ ընկերությանը՝ մեկ անգամ։</p></li>
+      <li><h3>Հաշիվ-ապրանքագիր</h3><p class="muted">Ձեր էջում կտեսնեք վճարման տվյալները. վճարում եք բանկային փոխանցումով։</p></li>
+      <li><h3>Ակտիվացում</h3><p class="muted">Մեկ աշխատանքային օրվա ընթացքում ակտիվացնում ենք բաժանորդագրությունը։</p></li>
+    </ol>
+    <p class="small muted" style="margin-top:20px">Կազմակերպությունների համար տրամադրում ենք պաշտոնական հաշիվ-ապրանքագիր։</p>
+  </section>
+</div>
+
+<div class="cta-band">
+  <section class="wrap">
+    <h2>Հարցեր ունե՞ք</h2>
+    <p class="lede">Կարդացեք հաճախ տրվող հարցերը կամ գրեք մեզ։</p>
+    <p><a class="btn" href="faq.html">Հարցեր և պատասխաններ</a> <a class="btn alt" href="contact.html">Կապ</a></p>
+  </section>
+</div>
+<script>
+const saved = APP.PRICES.month * 12 - APP.PRICES.year;
+if (saved > 0) document.getElementById("save").textContent = "խնայում եք " + amd(saved);
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

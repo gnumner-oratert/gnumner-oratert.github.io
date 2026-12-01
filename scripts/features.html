@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Հնարավորություններ — GnumnerAI</title>
+<meta name="description" content="Ծանուցումներ ըստ ոլորտի և լեզվի՝ նախահաշվային գնով, AI ամփոփում և «ինչ պատրաստել», հարց AI-ին, գնի խորհուրդ, խտրական բնութագրերի նշում, հիշեցումներ, սպասվող գնումներ, սև ցուցակի ստուգում, խորհրդատուի փաթեթ։">
+<meta property="og:title" content="Հնարավորություններ — GnumnerAI">
+<meta property="og:description" content="Ծանուցումներ ըստ ոլորտի և լեզվի՝ նախահաշվային գնով, AI ամփոփում և «ինչ պատրաստել», հարց AI-ին, գնի խորհուրդ, խտրական բնութագրերի նշում, հիշեցումներ, սպասվող գնումներ, սև ցուցակի ստուգում, խորհրդատուի փաթեթ։">
+
+<link rel="alternate" hreflang="hy" href="features.html"><link rel="alternate" hreflang="ru" href="ru/features.html"><link rel="alternate" hreflang="en" href="en/features.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" aria-current="page" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="features.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/features.html" hreflang="ru" lang="ru">Рус</a><a href="en/features.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<div class="wrap">
+  <header class="phead">
+    <h1>Ամեն ինչ, ինչ պետք է մատակարարին</h1>
+    <p class="lede">Ոչ միայն հայտարարությունների ցուցակ. AI-ը կարդում է հրավերը ձեր փոխարեն, իսկ նախկին աճուրդների տվյալները օգնում են որոշել՝ մասնակցե՞լ, ինչ գնով և ինչ ռիսկերով։</p>
+  </header>
+
+  <section class="frow" id="alerts">
+    <div>
+      <h2>Ծանուցումներ՝ ձեր ոլորտով և ձեր լեզվով</h2>
+      <p class="muted">Ամեն առավոտ՝ նախորդ օրվա գնանշման հարցումները, բաց մրցույթները և էլեկտրոնային աճուրդները։ Ընտրում եք ոլորտները, ընթացակարգի տեսակները, ալիքը և լեզուն։ Յուրաքանչյուր հայտարարություն առանձին քարտ է՝ բոլոր կարևոր տվյալներով։</p>
+      <ul>
+        <li>Պատվիրատու, վերջնաժամկետ և 💰 նախահաշվային գին</li>
+        <li>AI ամփոփում, ինչ պատրաստել և ուշադրության կետեր</li>
+        <li>Կոճակներ՝ հրավեր, օրացույց, «Մասնակցում եմ», հարց AI-ին</li>
+        <li>Էլ. փոստ, Telegram կամ երկուսը միասին, ամբողջությամբ ընտրած լեզվով</li>
+        <li>Եթե ձեր ոլորտներով նոր հայտարարություն չկա, չենք անհանգստացնում</li>
+      </ul>
+      <p class="note-lang">Հայտարարությունների բնօրինակ վերնագրերը հայերեն են, ինչպես gnumner.minfin.am-ում։ Ռուսերեն և անգլերեն ծանուցումներում թարգմանված են ամփոփումը, ոլորտներն ու նշումները։</p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">Telegram · GnumnerAI · 07:45</div>
+        <p style="margin:8px 0 4px"><b>1. Բժշկական ձեռնոցներ, նիտրիլային</b></p>
+        <div class="row"><span>🏛 Պատվիրատու</span><span>«Սուրբ Գրիգոր» ԲԿ</span></div>
+        <div class="row"><span>⏰ Վերջնաժամկետ</span><span>9 դեկ., 12:00</span></div>
+        <div class="row"><span>💰 Նախահաշվային գին</span><b>2,400,000 դր.</b></div>
+        <div class="row"><span>📄 Պատրաստել</span><span>հավաստագիր, նմուշ</span></div>
+        <div class="row"><span>🤖 Մանրամասն և հարց AI-ին</span><span class="tag">բացել</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="ai">
+    <div>
+      <h2>AI ամփոփում և «Ինչ պատրաստել»</h2>
+      <p class="muted">Ամեն հայտարարության համար AI-ը կարդում է հրավերը և կարճ գրում՝ ինչ են գնում, որքան, որտեղ և երբ առաքել։ Առանձին ցուցակով՝ ինչ փաստաթղթեր, երաշխիքներ և լիցենզիաներ են պետք, և որ պայմաններին ուշադրություն դարձնել (կարճ ժամկետներ, տույժեր, նմուշներ)։ Ձեր ընտրած լեզվով։</p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">📋 Պատրաստել</div>
+        <div class="row"><span>Հայտի ապահովում</span><span>բանկային երաշխիք</span></div>
+        <div class="row"><span>Առաքում</span><span>20 օրում, Գյումրի</span></div>
+        <div class="row"><span>⚠️ Տույժ</span><span>0.5% օրական</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="ask">
+    <div>
+      <h2>Հարցրեք AI-ին հայտարարության մասին</h2>
+      <p class="muted">«Կանխավճար կա՞», «Նմուշ պե՞տք է», «Որտեղ առաքել»։ AI-ը պատասխանում է միայն տվյալ հրավերի տեքստից և մեջբերում է համապատասխան հատվածը, որպեսզի կարողանաք ստուգել։</p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">🤖 Կանխավճար կա՞</div>
+        <div class="row"><span>Ոչ. «վճարումը կատարվում է մատակարարումից հետո՝ 20 աշխատանքային օրում»</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="price"><span id="prices"></span>
+    <div>
+      <h2>Գնի խորհուրդ և նախկին հաղթողներ</h2>
+      <p class="muted">Ամեն ծանուցման մեջ՝ նույն կամ նման ապրանքի նախկին աճուրդները, առաջինը՝ նույն պատվիրատուի գնումները. ով է հաղթել, ինչ գնով, քանի մասնակից է եղել։ Դրանից հաշվում ենք՝ նախահաշվային գնից միջինը քանի տոկոսով ցածր են հաղթել, և եթե գինը հայտնի է, ցույց ենք տալիս մոտավոր միջակայքը։ Սա իրական տվյալների վիճակագրություն է, ոչ թե երաշխիք։</p>
+      <p><a class="btn alt" href="tools.html">Որոնել գները ինքներդ</a></p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">📊 Նման 5 աճուրդ</div>
+        <div class="row"><span>Միջին զեղչ նախահաշվայինից</span><span>−12%</span></div>
+        <div class="row"><span>Սովորաբար մասնակից</span><span>3</span></div>
+        <div class="row"><span>Առաջարկվող միջակայք</span><b>2.0–2.2 մլն դր.</b></div>
+        <div class="row"><span>Նախորդ անգամ հաղթել է</span><span>«Մեդտեխ» ՍՊԸ</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="frow" id="spec">
+    <div>
+      <h2>Խտրական բնութագրեր և նամակ պատվիրատուին</h2>
+      <p class="muted">Բացում ենք հրավերի ֆայլերը և նշում, երբ պահանջվում է կոնկրետ ապրանքանիշ, մոդել կամ արտադրող՝ առանց «կամ համարժեք»-ի։ Մեկ սեղմումով ստանում եք պատրաստի տեքստ։</p>
+      <ul>
+        <li>Պարզաբանման և փոփոխման պահանջ պատվիրատուին</li>
+        <li>Բողոքի նախագիծ լիազոր մարմնին</li>
+        <li>Ներբեռնում Word ֆորմատով</li>
+      </ul>
+      <p class="small muted">Նամակների տեքստը հայերեն է, քանի որ պատվիրատուներին և բողոքարկման մարմնին դիմում են պետական լեզվով։</p>
+    </div>
+    <div class="fvis">
+      <div class="excerpt">
+        <div class="hdr">Էլ. աճուրդ · ՀՀ-ՊԵԿ-ԷԱՃԾՁԲ-27/7-Ա</div>
+        <p><b>Շենքերի մաքրման ծառայություններ</b></p>
+        <p>Կատարողը պարտավոր է օգտագործել <mark>SONAX</mark>, <mark>GRASS</mark>, <mark>LIMPIO</mark> և <mark>Karcher</mark>/<mark>Viper</mark> սարքավորումներ.</p>
+        <div class="verdict"><b>Խտրական բնութագիր.</b> կոնկրետ ապրանքանիշեր՝ առանց համարժեքի։</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="deadlines">
+    <div>
+      <h2>Վերջնաժամկետներ և հիշեցումներ</h2>
+      <p class="muted">Յուրաքանչյուր հայտարարություն մեկ սեղմումով ավելացրեք Google կամ Outlook օրացույցում։ Սեղմեք «Մասնակցում եմ», և վերջնաժամկետից մեկ օր առաջ կստանաք հիշեցում։ Ձեր էջում կտեսնեք բոլոր ընթացակարգերը, որոնց մասնակցում եք։</p>
+      <p class="muted">Կիրակի օրերին կստանաք շաբաթվա ամփոփում. դեռ բաց հայտերը՝ դասավորված ըստ վերջնաժամկետի, և քանիսն են արդեն փակվել։ Եթե շաբաթվա ընթացքում ձեր ոլորտներում հրապարակում չի եղել, դա էլ կնշենք։</p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">Հիշեցում</div>
+        <p style="margin:8px 0"><b>Վաղը վերջնաժամկետ է՝ 12:00</b></p>
+        <div class="row"><span>Ձայնային համակարգի տեղադրում</span><span class="tag">ԵՔ-ԳՀԾՁԲ-27/8</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="soon">
+    <div>
+      <h2>Սպասվող գնումներ</h2>
+      <p class="muted">Երկուշաբթի օրերին՝ գնումներ, որոնք պատվիրատուն արել է մոտ մեկ տարի առաջ և դեռ չի կրկնել։ Այդպես կարող եք պատրաստվել նախքան հայտարարությունը։</p>
+      <p class="small muted">Սա կանխատեսում է նախորդ տարվա աճուրդներից, ոչ թե պաշտոնական գնումների պլան։</p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">Շուտով, հավանաբար</div>
+        <div class="row"><span>Վառելիք (բենզին Ռեգուլյար)</span><span class="tag">~դեկտեմբեր</span></div>
+        <div class="row"><span>Գրենական պիտույքներ</span><span class="tag">~հունվար</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="blacklist">
+    <div>
+      <h2>Սև ցուցակ և գործընկերների ստուգում</h2>
+      <p class="muted">Ստուգեք ցանկացած ընկերություն ըստ ՀՎՀՀ-ի կամ անվանման՝ գնումների մասնակցության արգելք ունեցողների և փոխկապակցված անձանց ցուցակներում։ Ավելացրեք ձեր գործընկերներին, և եթե նրանցից մեկը ներառվի, կտեղեկացնենք։</p>
+      <p><a class="btn alt" href="tools.html#bl">Ստուգել ընկերությունը</a></p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">Ստուգում ըստ ՀՎՀՀ-ի</div>
+        <div class="row"><span>01053569</span><span style="color:var(--ok);font-weight:700">Ցուցակում չէ</span></div>
+        <div class="row"><span>Ցուցակի ամսաթիվ</span><span>27.11.2026</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="consult">
+    <div>
+      <h2>Խորհրդատուների համար</h2>
+      <p class="muted">Եթե հայտեր եք պատրաստում մի քանի ընկերության համար, ավելացրեք մինչև <span data-clients>15</span> հաճախորդ՝ յուրաքանչյուրը իր ոլորտներով։</p>
+      <ul>
+        <li>Ծանուցումը՝ խմբավորված ըստ հաճախորդների</li>
+        <li>Ցանկության դեպքում հաճախորդն ինքն է ստանում իր ծանուցումը՝ ձեր անունով</li>
+        <li>Նամակ պատվիրատուին՝ հաճախորդի տվյալներով լրացված</li>
+        <li>Սև ցուցակի ահազանգեր յուրաքանչյուր հաճախորդի գործընկերների համար</li>
+        <li>Ամսական հաշվետվություն՝ քանի տենդեր է եղել յուրաքանչյուր հաճախորդի ոլորտներում</li>
+      </ul>
+      <p><a class="btn alt" href="pricing.html">Խորհրդատուի փաթեթ</a></p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="row"><b>«Ալֆա» ՍՊԸ</b><span>Սննդամթերք · 4 նոր</span></div>
+        <div class="row"><b>«Բետա» ՍՊԸ</b><span>Շինարարություն · 2 նոր</span></div>
+        <div class="row"><b>«Գամմա» ՓԲԸ</b><span>ՏՏ · 1 նոր</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frow" id="monitoring">
+    <div>
+      <h2>Մոնիտորինգ լրագրողների և ՀԿ-ների համար</h2>
+      <p class="muted">Առանձին փաթեթ նրանց համար, ովքեր չեն մասնակցում գնումներին, բայց հետևում են դրանց. բոլոր ոլորտների միայն այն հայտարարությունները, որոնց բնութագրում ավտոմատ ստուգումը գտել է հնարավոր սահմանափակող պահանջ, պատճառի բացատրությամբ։ Ամենօրյա ծանուցում և շաբաթվա ամփոփում։ Մոնիտորինգի էջում՝ բոլոր նշված հայտարարությունները ֆիլտրերով (տեսակ, պատճառ, օր) և որոնումով, յուրաքանչյուրի համար AI ամփոփում և հարց AI-ին, ինչպես նաև սև ցուցակի ներդիր։</p>
+      <p class="small muted">Նշումը ավտոմատ գնահատական է, ոչ թե իրավական եզրակացություն. հրապարակելուց առաջ ստուգեք բնօրինակը։</p>
+      <p><a class="btn" href="monitor.html">Բացել Մոնիտորինգը</a> <a class="btn alt" href="pricing.html#monitoring">Մոնիտորինգի փաթեթներ</a></p>
+    </div>
+    <div class="fvis">
+      <div class="mini">
+        <div class="lbl">Հնարավոր սահմանափակող պահանջ</div>
+        <p style="margin:8px 0"><b>Ձայնային համակարգի տեղադրում</b></p>
+        <p class="small" style="margin:0 0 8px">Թվարկված են կոնկրետ մոդելներ՝ առանց «կամ համարժեք»-ի։</p>
+        <div class="row"><span>Այսօր նշված</span><b>7</b></div>
+        <div class="row"><span>Սև ցուցակում</span><b>ստուգել</b></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="cta-band">
+  <section class="wrap">
+    <h2>Փորձեք <span data-trial>7</span> օր անվճար</h2>
+    <p class="lede">Բոլոր հնարավորությունները՝ բոլոր փաթեթներում։</p>
+    <p><a class="btn" href="signup.html">Գրանցվել</a> <a class="btn alt" href="pricing.html">Գներ</a></p>
+  </section>
+</div>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

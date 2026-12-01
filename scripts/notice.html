@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Հայտարարություն — GnumnerAI</title>
+<meta name="description" content="Հայտարարության մանրամասներ և հարց AI-ին">
+<meta property="og:title" content="Հայտարարություն — GnumnerAI">
+<meta property="og:description" content="Հայտարարության մանրամասներ և հարց AI-ին">
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="hy" href="notice.html"><link rel="alternate" hreflang="ru" href="ru/notice.html"><link rel="alternate" hreflang="en" href="en/notice.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="notice.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/notice.html" hreflang="ru" lang="ru">Рус</a><a href="en/notice.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>
+.nt{max-width:900px;padding:clamp(26px,4vw,46px) 0 60px}
+.nt .back{font-size:15px;color:var(--ink-2);text-decoration:none}
+.pill{display:inline-block;background:var(--stamp-soft);color:var(--stamp);font-weight:700;font-size:13px;border-radius:99px;padding:3px 11px;margin-right:8px}
+.nt h1,.blk h2{max-width:none}
+.nt h1{font-size:clamp(26px,3.4vw,38px);line-height:1.2;margin:12px 0 6px}
+.nt .cust{color:var(--ink-2);font-size:17px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:18px 0;padding:14px 18px;background:#fff;border:1px solid var(--rule);border-radius:10px}
+.facts div{font-size:14px;color:var(--ink-2)} .facts b{display:block;font-size:17px;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}
+.acts .btn{min-height:44px;padding:10px 18px;font-size:15px}
+.blk{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin:16px 0}
+.blk h2{font-size:18px;margin:0 0 10px}
+.blk ul{margin:0;padding-left:20px} .blk li{margin:4px 0}
+.blk.flag{border-left:4px solid var(--flag)} .blk.warn{border-left:4px solid var(--warn)}
+.check{list-style:none;padding:0!important} .check li{display:flex;gap:10px;align-items:flex-start}
+.check input{width:18px;height:18px;margin-top:4px;accent-color:var(--stamp);flex:none}
+.traps li{color:#7a5200}
+.lots{font-size:14px;color:var(--ink-2)}
+.ask{border:2px solid var(--stamp)}
+.ask textarea{width:100%;min-height:76px;font:inherit;padding:12px;border:1.5px solid var(--rule);border-radius:8px;resize:vertical}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.sugg button{font:inherit;font-size:14px;background:var(--stamp-soft);color:var(--stamp);border:0;border-radius:99px;padding:6px 13px;cursor:pointer}
+.qa{margin-top:16px;border-top:1px solid var(--rule)}
+.qa .q{font-weight:700;margin:14px 0 4px}
+.qa .a{white-space:pre-wrap;line-height:1.55}
+.muted-note{font-size:13px;color:var(--ink-2);margin-top:10px}
+</style>
+<div class="wrap nt">
+  <a class="back" href="monitor.html" id="back">← Հետ</a>
+  <div class="msg" id="gate" role="status" style="margin-top:16px"></div>
+  <div id="view" class="hidden">
+    <div style="margin-top:14px"><span class="pill" id="kind"></span><span class="small muted" id="code"></span></div>
+    <h1 id="subj"></h1>
+    <div class="cust" id="cust"></div>
+    <div class="facts" id="facts"></div>
+    <div class="acts" id="acts"></div>
+    <div id="blocks"></div>
+
+    <section class="blk ask" id="askBox">
+      <h2>🤖 Հարցրեք AI-ին այս հայտարարության մասին</h2>
+      <p class="small muted" style="margin:0 0 10px">AI-ը պատասխանում է միայն այս հայտարարության տեքստից և մեջբերում է համապատասխան հատվածը։</p>
+      <div class="sugg" id="sugg"></div>
+      <form id="af">
+        <textarea id="q" maxlength="500" placeholder="Օրինակ՝ կանխավճար նախատեսվա՞ծ է։"></textarea>
+        <div style="margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn accent" type="submit" id="ago">Հարցնել</button><span class="small muted" id="left"></span></div>
+      </form>
+      <div class="msg" id="amsg" role="status" aria-live="polite" style="margin-top:10px"></div>
+      <div class="qa" id="qa"></div>
+      <p class="muted-note">Պատասխանները ավտոմատ են և կարող են սխալ լինել։ Հայտ ներկայացնելուց առաջ ստուգեք հրավերի բնօրինակը։</p>
+    </section>
+  </div>
+</div>
+<script>
+const A = APP, $ = id => document.getElementById(id);
+const KEY = qs("k");
+const KIND = Object.fromEntries(A.KINDS);
+const L = (n, k) => (LANG !== "hy" && n.tr && n.tr[LANG] && n.tr[LANG][k]) || n[k];
+const list = (n, k) => { const v = L(n, k); return Array.isArray(v) ? v.filter(Boolean) : []; };
+const amd = n => n ? fmtNum(n) + " դրամ" : "—";
+const SUGG = ["Կանխավճար նախատեսվա՞ծ է", "Ինչ փաստաթղթեր են պետք հայտի հետ",
+  "Որտեղ և երբ պետք է մատակարարել", "Պահանջվո՞ւմ է նմուշ կամ երաշխիք",
+  "Ինչ տույժեր կան ուշացման համար"];
+let LEFT = null;
+
+async function start() {
+  if (!sb) return say($("gate"), notConfigured, "err");
+  if (!KEY) return say($("gate"), "Հղումը թերի է։ Բացեք այն ծանուցումից։", "err");
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = "account.html?next=notice&k=" + encodeURIComponent(KEY); return; }
+  const { data: n, error } = await sb.from("notices").select("key,day,kind,code,subj,cust,dl,url,price,v,note,sum,req,docs,traps,tr,hint").eq("key", KEY).maybeSingle();
+  if (error) return say($("gate"), error.message, "err");
+  if (!n) return say($("gate"), "Հայտարարությունը չգտնվեց։ Մանրամասները հասանելի են ակտիվ բաժանորդագրության կամ փորձաշրջանի ընթացքում, վերջին 45 օրվա հայտարարությունների համար։", "err");
+  render(n); $("view").classList.remove("hidden");
+  const { data: hist } = await sb.from("ask_log").select("q,a,created_at").eq("key", KEY).order("created_at", { ascending: true });
+  (hist || []).forEach(h => addQA(h.q, h.a));
+}
+
+function render(n) {
+  document.title = n.subj + " — GnumnerAI";
+  $("kind").textContent = KIND[n.kind] || ""; $("code").textContent = n.code || "";
+  $("subj").textContent = L(n, "subj"); $("cust").textContent = n.cust;
+  $("facts").innerHTML = `<div>Հայտերի վերջնաժամկետ<b>${esc(n.dl || "—")}</b></div>` +
+    (n.price ? `<div>Նախահաշվային գին<b>${amd(n.price)}</b></div>` : "") +
+    `<div>Հրապարակվել է<b>${fmtDate(n.day)}</b></div>`;
+  const tq = new URLSearchParams({ u: n.url, c: n.code, s: n.subj, k: n.cust, d: n.dl });
+  $("acts").innerHTML = `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Բացել հրավերը ↗</a>
+    <a class="btn alt" href="track.html?${tq}">Մասնակցում եմ (հիշեցում)</a>` +
+    (n.v === "risk" || n.v === "warn" ? `<a class="btn alt" href="letter.html?${new URLSearchParams({ u: n.url, c: n.code, s: n.subj, k: n.cust, d: n.dl, n: n.note })}">Նամակ պատվիրատուին</a>` : "");
+  const B = [];
+  if (n.v === "risk" || n.v === "warn")
+    B.push(`<section class="blk ${n.v === "risk" ? "flag" : "warn"}"><h2>${n.v === "risk" ? "Հնարավոր սահմանափակող պահանջ" : "Ուշադրություն"}</h2><p style="margin:0">${esc(L(n, "note"))}</p></section>`);
+  if (L(n, "sum")) B.push(`<section class="blk"><h2>Ամփոփում</h2><p style="margin:0">${esc(L(n, "sum"))}</p></section>`);
+  if (list(n, "docs").length) B.push(`<section class="blk"><h2>📋 Ինչ պետք է պատրաստել</h2><ul class="check">${list(n, "docs").map((d, i) => `<li><input type="checkbox" id="d${i}"><label for="d${i}">${esc(d)}</label></li>`).join("")}</ul></section>`);
+  if (list(n, "req").length) B.push(`<section class="blk"><h2>Պայմաններ, որ պետք է ստուգել</h2><ul>${list(n, "req").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  if (list(n, "traps").length) B.push(`<section class="blk warn"><h2>⚠️ Ինչին ուշադրություն դարձնել</h2><ul class="traps">${list(n, "traps").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  const h = n.hint;
+  if (h && (h.med != null || (h.lots || []).length)) {
+    let s = "";
+    if (h.med != null) {
+      s += `<p style="margin:0 0 8px">Նման <b>${h.nd}</b> աճուրդում հաղթող գինը նախահաշվայինից միջինը <b>${Math.round(h.med * 100)}%</b> ցածր էր${h.bids ? `, սովորաբար՝ <b>${h.bids}</b> մասնակից` : ""}։</p>`;
+      if (h.range) s += `<p style="margin:0 0 8px">Այս հայտարարության համար՝ մոտավորապես <b>${amd(h.range[0])} – ${amd(h.range[1])}</b>։</p>`;
+    }
+    s += `<ul class="lots">${(h.lots || []).map(x => `<li>«${esc(x.name)}» — <b>${esc(x.win || "—")}</b>, ${amd(x.wp)}${x.est ? ` (նախահաշվային՝ ${amd(x.est)})` : ""}, ${esc(x.buyer)}, ${esc((x.d || "").slice(0, 7))}${x.n ? `, ${x.n} մասնակից` : ""}${x.same ? ` · <b style="color:var(--stamp)">այս պատվիրատուն</b>` : ""}</li>`).join("")}</ul>`;
+    B.push(`<section class="blk"><h2>📊 Նախկին նման աճուրդներ</h2>${s}<p class="muted-note">Վիճակագրություն է էլեկտրոնային աճուրդներից, ոչ թե երաշխիք։</p></section>`);
+  }
+  $("blocks").innerHTML = B.join("");
+  $("sugg").innerHTML = SUGG.map(s => `<button type="button">${esc(s)}</button>`).join("");
+}
+$("sugg").onclick = e => { const b = e.target.closest("button"); if (b) { $("q").value = b.textContent; $("q").focus(); } };
+
+function addQA(q, a) {
+  $("qa").insertAdjacentHTML("beforeend", `<div class="q">${esc(q)}</div><div class="a">${esc(a)}</div>`);
+}
+$("af").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (q.length < 3) return say($("amsg"), "Գրեք հարցը։", "err");
+  $("ago").disabled = true; say($("amsg"), "AI-ը կարդում է հայտարարությունը…");
+  const { data, error } = await sb.functions.invoke("ask", { body: { key: KEY, q, lang: LANG } });
+  $("ago").disabled = false;
+  let err = error ? (error.context && error.context.status) || 0 : 0;
+  if (error) {
+    const m = { 429: "Այսօրվա հարցերի սահմանաչափը սպառվել է։ Փորձեք վաղը։",
+      403: "Հարցերը հասանելի են ակտիվ բաժանորդագրության կամ փորձաշրջանի ընթացքում։",
+      503: "AI-ը ժամանակավորապես հասանելի չէ։ Փորձեք մի փոքր ուշ։" }[err];
+    return say($("amsg"), m || "Չստացվեց։ Փորձեք կրկին։", "err");
+  }
+  if (!data.answer) return say($("amsg"), "Այս հայտարարության տեքստը ավտոմատ չհաջողվեց կարդալ, ուստի AI-ը չի կարող պատասխանել։ Բացեք հրավերի բնօրինակը։", "err");
+  say($("amsg"), ""); addQA(q, data.answer); $("q").value = "";
+  if (data.left != null) $("left").textContent = `Այսօր մնաց՝ ${data.left}`;
+});
+start();
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

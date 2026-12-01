@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Նախկին գներ և սև ցուցակի ստուգում — GnumnerAI</title>
+<meta name="description" content="Էլեկտրոնային աճուրդների հաղթող գներն ըստ ապրանքի և սև ցուցակի ու փոխկապակցված անձանց ստուգում ըստ ՀՎՀՀ-ի։">
+<meta property="og:title" content="Նախկին գներ և սև ցուցակի ստուգում — GnumnerAI">
+<meta property="og:description" content="Էլեկտրոնային աճուրդների հաղթող գներն ըստ ապրանքի և սև ցուցակի ու փոխկապակցված անձանց ստուգում ըստ ՀՎՀՀ-ի։">
+
+<link rel="alternate" hreflang="hy" href="tools.html"><link rel="alternate" hreflang="ru" href="ru/tools.html"><link rel="alternate" hreflang="en" href="en/tools.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" aria-current="page" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="tools.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/tools.html" hreflang="ru" lang="ru">Рус</a><a href="en/tools.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>
+.tabs{display:flex;gap:8px;margin:0 0 22px;flex-wrap:wrap}
+.tabs button{all:unset;cursor:pointer;padding:10px 16px;border:1.5px solid var(--rule);border-radius:var(--r-ctl);font-weight:700;background:var(--sheet)}
+.tabs button[aria-selected=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:14px;align-items:end;margin-bottom:16px}
+@media(max-width:760px){.tools{grid-template-columns:1fr}}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hit{background:var(--flag-soft)}
+.bad-line{color:var(--flag);font-weight:700}
+</style>
+<div class="wrap">
+  <header class="phead">
+    <h1>Գործիքներ</h1>
+    <p class="lede">Ստուգեք, թե ինչ գնով են հաղթել նախկին աճուրդներում, և արդյոք ընկերությունը սև ցուցակում է։</p>
+  </header>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" aria-controls="p-prices" id="t-prices">Նախկին գներ</button>
+    <button role="tab" aria-selected="false" aria-controls="p-bl" id="t-bl">Սև ցուցակի ստուգում</button>
+  </div>
+
+  <div id="p-prices" role="tabpanel" aria-labelledby="t-prices">
+    <form id="pf" class="tools" onsubmit="return false">
+      <label>Ոլորտ<select id="pcat"></select></label>
+      <label>Ապրանք կամ ծառայություն<input type="text" id="pq" placeholder="օրինակ՝ նոութբուք, օդորակիչ, հաց"></label>
+      <button class="btn" id="pgo" type="submit">Որոնել</button>
+    </form>
+    <div class="msg" id="pmsg" role="status" aria-live="polite"></div>
+    <div class="tablewrap"><table><thead><tr><th>Ապրանք</th><th>Պատվիրատու</th><th>Աճուրդ</th><th>Հաղթող</th><th class="num">Հաղթող գին, դր.</th><th class="num">Մասնակից</th></tr></thead><tbody id="prows"></tbody></table></div>
+    <p class="small muted">Գինը չափաբաժնի ընդհանուր գինն է՝ ԱԱՀ-ով (եթե կիրառելի է)։ Քանակը տես աճուրդի էջում։ Աղբյուրը՝ eauction.armeps.am, թարմացվում է ամեն առավոտ։</p>
+  </div>
+
+  <div id="p-bl" role="tabpanel" aria-labelledby="t-bl" hidden>
+    <form id="bf" class="tools" onsubmit="return false" style="grid-template-columns:minmax(0,2fr) auto">
+      <label>ՀՎՀՀ կամ անվանում<input type="text" id="bq" placeholder="օրինակ՝ 01053569 կամ «Մաքս Շին»"></label>
+      <button class="btn" type="submit">Ստուգել</button>
+    </form>
+    <div class="msg" id="bmsg" role="status" aria-live="polite"></div>
+    <div id="bres"></div>
+    <p class="small muted" id="bsrc"></p>
+  </div>
+</div>
+<script>
+const A = APP, $ = id => document.getElementById(id);
+const fmt = n => n ? fmtNum(n) : "—";
+const norm = s => (s || "").toLowerCase().replace(/[«»"“”().,]/g, " ").replace(/\s+/g, " ").trim();
+const today = new Date().toISOString().slice(0, 10);
+
+document.querySelectorAll("[role=tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[role=tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[role=tabpanel]").forEach(p => p.hidden = p.id !== b.getAttribute("aria-controls"));
+});
+if (location.hash === "#bl") $("t-bl").click();
+
+$("pcat").innerHTML = A.CATEGORIES.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+const shards = {};
+async function shard(cat) {
+  if (!shards[cat]) {
+    const r = await fetch(`${A.DATA_URL}/prices/${cat}.json`, { cache: "no-cache" });
+    shards[cat] = r.ok ? await r.json() : { rows: [] };
+  }
+  return shards[cat];
+}
+$("pf").addEventListener("submit", async () => {
+  const q = norm($("pq").value), words = q.split(" ").filter(w => w.length > 2).map(w => w.slice(0, 6));
+  say($("pmsg"), "Բեռնում ենք…");
+  let d;
+  try { d = await shard($("pcat").value); } catch (e) { return say($("pmsg"), "Տվյալները չբեռնվեցին։ Փորձեք մի փոքր ուշ։", "err"); }
+  const rows = d.rows.filter(r => !words.length || words.every(w => norm(r[0]).includes(w))).slice(0, 200);
+  say($("pmsg"), rows.length ? `${rows.length === 200 ? "Առաջին 200" : rows.length} արդյունք` : "Արդյունք չկա։ Փորձեք այլ բառ կամ ոլորտ։", rows.length ? "" : "err");
+  $("prows").innerHTML = rows.map(r => `<tr><td>${esc(r[0])}</td><td class="small">${esc(r[2])}</td>
+    <td class="small"><a href="https://eauction.armeps.am/hy/public/tender_details/by_title/2/tid/${r[8]}/" target="_blank" rel="noopener">${esc(r[3])}</a></td>
+    <td class="small">${esc(r[4])}</td><td class="num"><b>${fmt(r[5])}</b></td><td class="num">${r[6]}</td></tr>`).join("");
+});
+
+let BL = null;
+$("bf").addEventListener("submit", async () => {
+  const q = $("bq").value.trim();
+  if (q.length < 3) return say($("bmsg"), "Գրեք ՀՎՀՀ-ն (8 թիվ) կամ անվանման առնվազն 3 տառ։", "err");
+  if (!BL) {
+    say($("bmsg"), "Բեռնում ենք ցուցակը…");
+    try { BL = await (await fetch(`${A.DATA_URL}/blacklist.json`, { cache: "no-cache" })).json(); }
+    catch (e) { return say($("bmsg"), "Ցուցակը չբեռնվեց։ Փորձեք մի փոքր ուշ։", "err"); }
+    $("bsrc").innerHTML = `Աղբյուրը՝ gnumner.minfin.am, <a href="${esc(BL.src.list)}">սև ցուցակ</a> (${esc(BL.src.list_date)}) և <a href="${esc(BL.src.aff)}">փոխկապակցված անձինք</a> (${esc(BL.src.aff_date)})։ Պաշտոնական եզրակացության համար ստուգեք բնօրինակը։`;
+  }
+  const isTin = /^\d{8}$/.test(q), nq = norm(q);
+  const hit = x => isTin ? x.tin === q : norm(x.n).includes(nq);
+  const list = BL.list.filter(hit), aff = BL.aff.filter(x => isTin ? (x.tin === q || x.of_tin === q) : (norm(x.n).includes(nq) || norm(x.of).includes(nq)));
+  const active = list.filter(x => x.until >= today);
+  say($("bmsg"), active.length ? "Ընկերությունը սև ցուցակում է։" : aff.length ? "Ընկերությունը կապված է սև ցուցակում ներառված մասնակցի հետ։" : "Սև ցուցակում և փոխկապակցված անձանց ցուցակում չգտնվեց։",
+      active.length || aff.length ? "err" : "ok");
+  $("bres").innerHTML = (list.length ? `<h3 style="margin-top:18px">Սև ցուցակ</h3><div class="tablewrap"><table><thead><tr><th>Մասնակից</th><th>ՀՎՀՀ</th><th>Մինչև</th><th>Պատվիրատու և ընթացակարգ</th></tr></thead><tbody>` +
+    list.map(x => `<tr class="${x.until >= today ? "hit" : ""}"><td>${esc(x.n)}</td><td>${esc(x.tin || "—")}</td><td class="${x.until >= today ? "bad-line" : ""}">${fmtDate(x.until)}${x.until >= today ? "" : " (ավարտված)"}</td><td class="small">${esc([x.buyer, x.code, x.item].filter(Boolean).join(", ") || "—")}</td></tr>`).join("") + "</tbody></table></div>" : "") +
+    (aff.length ? `<h3 style="margin-top:18px">Փոխկապակցված անձինք</h3><div class="tablewrap"><table><thead><tr><th>Կազմակերպություն</th><th>ՀՎՀՀ</th><th>Կապված է</th></tr></thead><tbody>` +
+    aff.map(x => `<tr><td>${esc(x.n)}</td><td>${esc(x.tin)}</td><td>${esc(x.of)} (${esc(x.of_tin)})</td></tr>`).join("") + "</tbody></table></div>" : "");
+});
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

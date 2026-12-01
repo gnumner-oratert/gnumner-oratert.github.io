@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Հրաժարում — GnumnerAI</title>
+<meta name="description" content="Հրաժարում ծանուցումներից">
+<meta property="og:title" content="Հրաժարում — GnumnerAI">
+<meta property="og:description" content="Հրաժարում ծանուցումներից">
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="hy" href="unsub.html"><link rel="alternate" hreflang="ru" href="ru/unsub.html"><link rel="alternate" hreflang="en" href="en/unsub.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="unsub.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/unsub.html" hreflang="ru" lang="ru">Рус</a><a href="en/unsub.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<div class="wrap">
+  <section class="page">
+    <h1>Հրաժարում ծանուցումներից</h1>
+    <p class="lede">Սեղմեք ստորև, և այլևս ծանուցումներ չենք ուղարկի։ Ցանկացած պահի կարող եք վերսկսել ձեր էջից։</p>
+    <button class="btn accent" id="go">Դադարեցնել ծանուցումները</button>
+    <div class="msg" id="msg" role="status" aria-live="polite" style="margin-top:16px"></div>
+  </section>
+</div>
+<script>
+const t = qs("t");
+const btn = document.getElementById("go"), msg = document.getElementById("msg");
+if (!/^[0-9a-f-]{36}$/i.test(t)) { btn.disabled = true; say(msg, "Հղումը թերի է։ Մուտք գործեք ձեր էջ և դադարեցրեք ծանուցումներն այնտեղից։", "err"); }
+btn.onclick = async () => {
+  if (!sb) return say(msg, notConfigured, "err");
+  btn.disabled = true;
+  const { data, error } = await sb.rpc("unsubscribe", { p_token: t });
+  if (error || !data) { btn.disabled = false; return say(msg, "Չստացվեց։ Փորձեք ձեր էջից։", "err"); }
+  say(msg, "Պատրաստ է։ Ծանուցումներն այլևս չեն ուղարկվի։", "ok");
+};
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>

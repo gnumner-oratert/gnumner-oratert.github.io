@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Նամակ պատվիրատուին — GnumnerAI</title>
+<meta name="description" content="Նամակ կամ բողոքի նախագիծ խտրական բնութագրի վերաբերյալ">
+<meta property="og:title" content="Նամակ պատվիրատուին — GnumnerAI">
+<meta property="og:description" content="Նամակ կամ բողոքի նախագիծ խտրական բնութագրի վերաբերյալ">
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="hy" href="letter.html"><link rel="alternate" hreflang="ru" href="ru/letter.html"><link rel="alternate" hreflang="en" href="en/letter.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<div class="wrap">
+  <header class="mast">
+    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <div class="navbox" id="nav">
+      <nav aria-label="Հիմնական">
+        <a data-nav="features" href="features.html">Հնարավորություններ</a>
+        <a data-nav="pricing" href="pricing.html">Գներ</a>
+        <a data-nav="tools" href="tools.html">Գործիքներ</a>
+        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      </nav>
+      <div class="acts">
+        <div class="langs" aria-label="Լեզու"><a href="letter.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/letter.html" hreflang="ru" lang="ru">Рус</a><a href="en/letter.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Մուտք</a>
+        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+      </div>
+    </div>
+  </header>
+</div>
+<main id="main">
+<style>
+#out{font:inherit;font-size:15.5px;line-height:1.6;min-height:520px;padding:16px}
+.kind{display:flex;gap:18px;flex-wrap:wrap}
+.notice{border-left:4px solid var(--flag)}
+</style>
+<div class="wrap">
+  <section class="page" style="max-width:880px">
+    <h1>Նամակ պատվիրատուին</h1>
+    <div class="card notice" id="nb"></div>
+    <p class="note-lang">Տեքստը հայերեն է, քանի որ պատվիրատուին և բողոքարկման մարմնին դիմում են պետական լեզվով։</p>
+    <form id="f" style="margin-top:18px">
+      <div class="kind" role="radiogroup" aria-label="Փաստաթղթի տեսակ">
+        <label class="chk"><input type="radio" name="kind" value="ask" checked><span>Պարզաբանման և փոփոխման պահանջ պատվիրատուին</span></label>
+        <label class="chk"><input type="radio" name="kind" value="appeal"><span>Բողոքի նախագիծ</span></label>
+      </div>
+      <div class="row2">
+        <label>Կազմակերպություն<input type="text" name="company"></label>
+        <label>ՀՎՀՀ<input type="text" name="tin" maxlength="8" inputmode="numeric"></label>
+      </div>
+      <div class="row2">
+        <label>Ստորագրող (անուն, պաշտոն)<input type="text" name="signer" placeholder="Ա. Պետրոսյան, տնօրեն"></label>
+        <label>Կապ (հեռախոս, էլ. փոստ)<input type="text" name="contact"></label>
+      </div>
+      <label>Տեքստ (կարող եք խմբագրել)<textarea id="out" spellcheck="false"></textarea></label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn accent" type="button" id="copy">Պատճենել</button><button class="btn alt" type="button" id="doc">Ներբեռնել Word</button></div>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <p class="small muted">Սա նախագիծ է, ոչ թե իրավաբանական խորհրդատվություն։ Բողոք ներկայացնելուց առաջ ստուգեք ներկայացման կարգը, ժամկետը և վճարը, ցանկալի է՝ իրավաբանի հետ։</p>
+    </form>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const N = { url: qs("u"), code: qs("c"), subj: qs("s"), cust: qs("k"), dl: qs("d"), note: qs("n") };
+$("nb").innerHTML = N.subj ? `<div class="small muted">${esc(N.code)}</div><h3>${esc(N.subj)}</h3><div>${esc(N.cust)}</div>
+  <div class="small">Վերջնաժամկետ՝ <b>${esc(N.dl || "—")}</b> · <a href="${esc(N.url)}" target="_blank" rel="noopener">Հրավերը</a></div>
+  ${N.note ? `<p style="margin:10px 0 0;color:var(--flag)">${esc(N.note)}</p>` : ""}` : `<p>Բացեք այս էջը ծանուցման «Նամակ պատվիրատուին» հղումով, կամ լրացրեք տեքստը ինքներդ։</p>`;
+const f = $("f"), today = new Date().toLocaleDateString("hy-AM", { year: "numeric", month: "long", day: "numeric" });
+
+function build() {
+  const d = Object.fromEntries(new FormData(f));
+  const co = d.company || "[Կազմակերպության անվանում]", tin = d.tin || "[ՀՎՀՀ]";
+  const sign = `Հարգանքով՝\n${d.signer || "[Անուն, ազգանուն, պաշտոն]"}\n${co}, ՀՎՀՀ ${tin}\n${d.contact || "[Հեռախոս, էլ. փոստ]"}\n${today}`;
+  const issue = N.note || "[Նկարագրեք պահանջը, օրինակ՝ նշված է կոնկրետ ապրանքանիշ առանց «կամ համարժեք» ձևակերպման]";
+  if (d.kind === "ask") return `Ում՝ ${N.cust || "[Պատվիրատու]"}
+Ումից՝ ${co}, ՀՎՀՀ ${tin}
+
+Թեմա՝ ${N.code || "[ծածկագիր]"} ծածկագրով ընթացակարգի տեխնիկական բնութագրի վերաբերյալ
+
+Հարգելի պատվիրատու,
+
+${co}-ն ծանոթացել է «${N.subj || "[առարկա]"}» (${N.code || "[ծածկագիր]"}) ընթացակարգի հրավերին և ցանկանում է մասնակցել դրան։
+
+Տեխնիկական բնութագրում նկատել ենք հետևյալը. ${issue}
+
+Նման պահանջը սահմանափակում է մրցակցությունը, քանի որ այն կարող է բավարարել միայն կոնկրետ արտադրողի ապրանքը։ «Գնումների մասին» ՀՀ օրենքը պահանջում է գնման գործընթացը կազմակերպել մրցակցային և ոչ խտրական հիմունքներով։
+
+Խնդրում ենք՝
+1. պարզաբանել, թե ինչով է պայմանավորված նշված պահանջը,
+2. բնութագրում ավելացնել «կամ համարժեք» ձևակերպումը կամ ապրանքանիշը փոխարինել համարժեք տեխնիկական պարամետրերով,
+3. անհրաժեշտության դեպքում համապատասխանաբար երկարաձգել հայտերի ներկայացման վերջնաժամկետը${N.dl ? ` (ներկայիս վերջնաժամկետը՝ ${N.dl})` : ""}։
+
+Պատասխանը խնդրում ենք ուղարկել ${d.contact || "[էլ. փոստ]"} հասցեին։
+
+${sign}`;
+  return `Ում՝ Գնումների հետ կապված բողոքներ քննող լիազոր մարմնին
+Ումից՝ ${co}, ՀՎՀՀ ${tin}, ${d.contact || "[հասցե, հեռախոս, էլ. փոստ]"}
+
+Բողոքարկվող կողմ՝ ${N.cust || "[Պատվիրատու]"}
+Ընթացակարգ՝ ${N.code || "[ծածկագիր]"}, «${N.subj || "[առարկա]"}»
+Հայտերի ներկայացման վերջնաժամկետ՝ ${N.dl || "[ամսաթիվ]"}
+
+ԲՈՂՈՔ
+ընթացակարգի հրավերի պահանջի վերաբերյալ
+
+1. Հանգամանքները
+${N.cust || "[Պատվիրատուն]"}-ը հրապարակել է «${N.subj || "[առարկա]"}» ընթացակարգի հրավերը (${N.code || "[ծածկագիր]"})։ Հրավերի տեխնիկական բնութագրում ${issue}
+
+2. Ինչու է պահանջը խախտում
+Պահանջը սահմանափակում է մրցակցությունը և խտրական է այն մասնակիցների նկատմամբ, որոնք կարող են մատակարարել համարժեք կամ ավելի լավ բնութագրերով ապրանք։ «Գնումների մասին» ՀՀ օրենքը պահանջում է գնումները կազմակերպել մրցակցային, թափանցիկ և ոչ խտրական հիմունքներով։
+[Ավելացրեք օրենքի կոնկրետ դրույթները և ապացույցները, օրինակ՝ այլ արտադրողների համարժեք ապրանքների բնութագրերը]
+
+3. Պահանջ
+Խնդրում ենք՝
+1) պարտավորեցնել պատվիրատուին փոփոխել տեխնիկական բնութագիրը՝ ավելացնելով «կամ համարժեք» ձևակերպումը կամ ապրանքանիշը փոխարինելով համարժեք պարամետրերով,
+2) համապատասխանաբար երկարաձգել հայտերի ներկայացման վերջնաժամկետը։
+
+Կից՝ հրավերի պատճենը (${N.url || "[հղում]"}), [այլ ապացույցներ]
+
+${sign}`;
+}
+async function prefill() {
+  const s = await session(); if (!s) return;
+  const { data } = await sb.from("subscribers").select("company,tin,phone,email").eq("id", s.user.id).maybeSingle();
+  if (data) { if (!qs("co")) { f.company.value = data.company || ""; f.tin.value = data.tin || ""; } f.contact.value = [data.phone, data.email].filter(Boolean).join(", "); }
+  $("out").value = build();
+}
+f.addEventListener("input", e => { if (e.target.id !== "out") $("out").value = build(); });
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText($("out").value); say($("msg"), "Պատճենված է։", "ok"); } catch (e) { $("out").select(); say($("msg"), "Ընտրեք տեքստը և պատճենեք Ctrl+C-ով։", "err"); } };
+$("doc").onclick = () => {
+  const html = `<html><head><meta charset="utf-8"></head><body style="font-family:Arial;font-size:12pt;white-space:pre-wrap">${esc($("out").value)}</body></html>`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + html], { type: "application/msword" }));
+  a.download = `namak-${(N.code || "patviratu").replace(/[^\wԱ-և-]+/g, "_")}.doc`; a.click();
+  say($("msg"), "Ֆայլը ներբեռնվեց։ Բացեք այն Word-ով։", "ok");
+};
+if (qs("co")) { f.company.value = qs("co"); f.tin.value = qs("tin"); }   // consultant: letter on behalf of a client
+$("out").value = build(); prefill();
+</script>
+
+</main>
+<div class="foot">
+  <div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
+        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+      </div>
+      <div><h4>Ծառայություն</h4>
+        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
+        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
+      <div><h4>Օգտակար</h4>
+        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
+        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
+      <div><h4>Իրավական</h4>
+        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+    </div>
+    <footer></footer>
+  </div>
+</div>
+</body>
+</html>
