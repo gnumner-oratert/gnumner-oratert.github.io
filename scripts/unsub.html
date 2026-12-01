@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Отписка | GnumnerAI</title>
-<meta name="description" content="Отписка от уведомлений">
-<meta property="og:title" content="Отписка | GnumnerAI">
-<meta property="og:description" content="Отписка от уведомлений">
+<title>Unsubscribe | GnumnerAI</title>
+<meta name="description" content="Unsubscribe from alerts">
+<meta property="og:title" content="Unsubscribe | GnumnerAI">
+<meta property="og:description" content="Unsubscribe from alerts">
 <meta name="robots" content="noindex">
 <link rel="alternate" hreflang="hy" href="../unsub.html"><link rel="alternate" hreflang="ru" href="../ru/unsub.html"><link rel="alternate" hreflang="en" href="../en/unsub.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -19,22 +19,22 @@
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="mast">
     <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Основное меню">
-        <a data-nav="features" href="features.html">Возможности</a>
-        <a data-nav="pricing" href="pricing.html">Цены</a>
-        <a data-nav="tools" href="tools.html">Инструменты</a>
-        <a data-nav="law" href="law-2027.html">Закон 2027</a>
+      <nav aria-label="Main">
+        <a data-nav="features" href="features.html">Features</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="tools" href="tools.html">Tools</a>
+        <a data-nav="law" href="law-2027.html">Law 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Язык"><a href="../unsub.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/unsub.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/unsub.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" class="login" href="account.html">Войти</a>
-        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
+        <div class="langs" aria-label="Language"><a href="../unsub.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/unsub.html" hreflang="ru" lang="ru">Рус</a><a href="../en/unsub.html" hreflang="en" lang="en" aria-current="true">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Log in</a>
+        <a class="btn accent sm" href="signup.html">Try free</a>
       </div>
     </div>
   </header>
@@ -42,22 +42,22 @@
 <main id="main">
 <div class="wrap">
   <section class="page">
-    <h1>Отписка от уведомлений</h1>
-    <p class="lede">Нажмите кнопку ниже, и мы перестанем присылать уведомления. Возобновить можно в любой момент в личном кабинете.</p>
-    <button class="btn accent" id="go">Отписаться</button>
+    <h1>Unsubscribe from alerts</h1>
+    <p class="lede">Click below and we will stop sending alerts. You can resume any time from your account.</p>
+    <button class="btn accent" id="go">Stop alerts</button>
     <div class="msg" id="msg" role="status" aria-live="polite" style="margin-top:16px"></div>
   </section>
 </div>
 <script>
 const t = qs("t");
 const btn = document.getElementById("go"), msg = document.getElementById("msg");
-if (!/^[0-9a-f-]{36}$/i.test(t)) { btn.disabled = true; say(msg, "Ссылка неполная. Войдите в кабинет и приостановите уведомления там.", "err"); }
+if (!/^[0-9a-f-]{36}$/i.test(t)) { btn.disabled = true; say(msg, "The link is incomplete. Log in and pause alerts from your account.", "err"); }
 btn.onclick = async () => {
   if (!sb) return say(msg, notConfigured, "err");
   btn.disabled = true;
   const { data, error } = await sb.rpc("unsubscribe", { p_token: t });
-  if (error || !data) { btn.disabled = false; return say(msg, "Не получилось. Попробуйте из кабинета.", "err"); }
-  say(msg, "Готово. Уведомления больше не будут приходить.", "ok");
+  if (error || !data) { btn.disabled = false; return say(msg, "That didn't work. Try from your account.", "err"); }
+  say(msg, "Done. You will no longer get alerts.", "ok");
 };
 </script>
 
@@ -67,17 +67,17 @@ btn.onclick = async () => {
     <div class="fcols">
       <div class="fbrand">
         <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
-        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
+        <p class="small">Armenian public tender alerts for suppliers, by industry, every morning.</p>
+        <p class="small indep">GnumnerAI is an independent private service. It is not a government body and is not affiliated with Armenia's Ministry of Finance or the official gnumner.minfin.am website.</p>
       </div>
-      <div><h4>Сервис</h4>
-        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
-        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
-      <div><h4>Полезное</h4>
-        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
-        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
-      <div><h4>Документы</h4>
-        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
+      <div><h4>Product</h4>
+        <a href="features.html">Features</a><a href="pricing.html">Pricing</a>
+        <a href="tools.html">Tools</a><a href="signup.html">Sign up</a></div>
+      <div><h4>Resources</h4>
+        <a href="law-2027.html">New law 2027</a><a href="faq.html">FAQ</a>
+        <a href="about.html">About</a><a href="contact.html">Contact</a></div>
+      <div><h4>Legal</h4>
+        <a href="terms.html">Terms of use</a><a href="terms.html#privacy">Privacy</a></div>
     </div>
     <footer></footer>
   </div>

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Личный кабинет | GnumnerAI</title>
-<meta name="description" content="Кабинет подписчика">
-<meta property="og:title" content="Личный кабинет | GnumnerAI">
-<meta property="og:description" content="Кабинет подписчика">
+<title>My account | GnumnerAI</title>
+<meta name="description" content="Subscriber account">
+<meta property="og:title" content="My account | GnumnerAI">
+<meta property="og:description" content="Subscriber account">
 <meta name="robots" content="noindex">
 <link rel="alternate" hreflang="hy" href="../account.html"><link rel="alternate" hreflang="ru" href="../ru/account.html"><link rel="alternate" hreflang="en" href="../en/account.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -19,22 +19,22 @@
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="mast">
     <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Основное меню">
-        <a data-nav="features" href="features.html">Возможности</a>
-        <a data-nav="pricing" href="pricing.html">Цены</a>
-        <a data-nav="tools" href="tools.html">Инструменты</a>
-        <a data-nav="law" href="law-2027.html">Закон 2027</a>
+      <nav aria-label="Main">
+        <a data-nav="features" href="features.html">Features</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="tools" href="tools.html">Tools</a>
+        <a data-nav="law" href="law-2027.html">Law 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Язык"><a href="../account.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/account.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/account.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" aria-current="page" class="login" href="account.html">Войти</a>
-        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
+        <div class="langs" aria-label="Language"><a href="../account.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/account.html" hreflang="ru" lang="ru">Рус</a><a href="../en/account.html" hreflang="en" lang="en" aria-current="true">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Log in</a>
+        <a class="btn accent sm" href="signup.html">Try free</a>
       </div>
     </div>
   </header>
@@ -44,121 +44,121 @@
 #acc section.page{padding:clamp(24px,4vw,40px) 0;border-bottom:1px solid var(--rule)} #acc h2{font-size:clamp(26px,3vw,34px)}</style>
 <div class="wrap">
   <section id="login" class="page hidden">
-    <h1>Вход</h1>
+    <h1>Log in</h1>
     <form id="lf" style="max-width:420px">
-      <label>Эл. почта<input type="email" name="email" required autocomplete="email"></label>
-      <label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
-      <div><button class="btn" type="submit">Войти</button></div>
-      <p class="small"><button type="button" class="linkbtn" id="forgot">Забыли пароль?</button> · <a href="signup.html">Зарегистрироваться</a></p>
+      <label>E-mail<input type="email" name="email" required autocomplete="email"></label>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <div><button class="btn" type="submit">Log in</button></div>
+      <p class="small"><button type="button" class="linkbtn" id="forgot">Forgot password?</button> · <a href="signup.html">Sign up</a></p>
       <div class="msg" id="lmsg" role="status" aria-live="polite"></div>
     </form>
   </section>
 
   <section id="reset" class="page hidden">
-    <h1>Новый пароль</h1>
+    <h1>New password</h1>
     <form id="rf" style="max-width:420px">
-      <label>Новый пароль (не менее 8 символов)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-      <div><button class="btn" type="submit">Сохранить</button></div>
+      <label>New password (at least 8 characters)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <div><button class="btn" type="submit">Save</button></div>
       <div class="msg" id="rmsg" role="status" aria-live="polite"></div>
     </form>
   </section>
 
   <div id="acc" class="hidden">
     <section class="page">
-      <h1 id="hello">Личный кабинет</h1>
+      <h1 id="hello">My account</h1>
       <p><span class="status" id="st"></span> <span class="muted" id="stline"></span></p>
       <div id="notes"></div>
-      <p><button class="btn alt" id="pause"></button> <button class="btn alt" id="out">Выйти</button></p>
+      <p><button class="btn alt" id="pause"></button> <button class="btn alt" id="out">Log out</button></p>
     </section>
 
     <section class="page" id="channels">
-      <h2>Уведомления</h2>
+      <h2>Alerts</h2>
       <div class="row2" style="max-width:640px;margin-bottom:12px">
-        <label>Язык уведомлений<select id="nlang"></select></label>
+        <label>Alert language<select id="nlang"></select></label>
       </div>
-      <label class="chk"><input type="checkbox" id="emailOn"><span>Получать на почту</span></label>
-      <label class="chk"><input type="checkbox" id="weeklyOn"><span>По воскресеньям присылать итоги недели (открытые процедуры по сроку подачи)</span></label>
+      <label class="chk"><input type="checkbox" id="emailOn"><span>Receive by e-mail</span></label>
+      <label class="chk"><input type="checkbox" id="weeklyOn"><span>Send a weekly recap on Sundays (open notices by deadline)</span></label>
       <div class="card hidden" id="ccBox" style="margin-top:12px">
-        <h3>Дополнительные адреса</h3>
-        <p class="muted small">Тариф для организаций: уведомления придут и на эти адреса (до 5, каждый с новой строки).</p>
-        <form id="ccf"><textarea id="cc" rows="4"></textarea><div style="margin-top:8px"><button class="btn" type="submit">Сохранить</button></div></form>
+        <h3>Extra addresses</h3>
+        <p class="muted small">Organisation plan: alerts also go to these addresses (up to 5, one per line).</p>
+        <form id="ccf"><textarea id="cc" rows="4"></textarea><div style="margin-top:8px"><button class="btn" type="submit">Save</button></div></form>
       </div>
       <div class="card" style="margin-top:12px">
         <h3>Telegram</h3>
         <p class="muted" id="tgline"></p>
-        <p><a class="btn accent" id="tgbtn" target="_blank" rel="noopener">Подключить Telegram</a> <button class="btn alt hidden" id="tgoff">Отключить</button></p>
-        <p class="small muted">Нажмите кнопку, затем «Start» в Telegram — бот подтвердит подключение в течение 30 минут.</p>
+        <p><a class="btn accent" id="tgbtn" target="_blank" rel="noopener">Connect Telegram</a> <button class="btn alt hidden" id="tgoff">Disconnect</button></p>
+        <p class="small muted">Click the button, press Start in Telegram, and the bot confirms within 30 minutes.</p>
       </div>
       <div class="msg" id="chmsg" role="status" aria-live="polite"></div>
     </section>
 
     <section class="page" id="flagged">
-      <h2>Мониторинг</h2>
-      <p class="muted" style="max-width:760px">Отмеченные объявления всех отраслей с фильтрами и поиском, а также проверка по чёрному списку по ИНН или названию.</p>
-      <p><a class="btn accent" href="monitor.html">Отмеченные объявления</a> <a class="btn alt" href="monitor.html#bl">Проверка по чёрному списку</a></p>
+      <h2>Monitoring</h2>
+      <p class="muted" style="max-width:760px">Flagged notices from every industry with filters and search, plus a blacklist check by tax ID or name.</p>
+      <p><a class="btn accent" href="monitor.html">Flagged notices</a> <a class="btn alt" href="monitor.html#bl">Blacklist check</a></p>
     </section>
 
     <section class="page" id="tracked">
-      <h2>Процедуры, в которых я участвую</h2>
-      <p class="muted">Нажмите «Участвую» в уведомлении — за день до срока придёт напоминание.</p>
-      <div class="tablewrap"><table><thead><tr><th>Процедура</th><th>Заказчик</th><th>Срок</th><th></th></tr></thead><tbody id="trows"></tbody></table></div>
+      <h2>Procedures I'm bidding on</h2>
+      <p class="muted">Tap "I'm bidding" in an alert to get a reminder the day before the deadline.</p>
+      <div class="tablewrap"><table><thead><tr><th>Procedure</th><th>Buyer</th><th>Deadline</th><th></th></tr></thead><tbody id="trows"></tbody></table></div>
     </section>
 
     <section class="page" id="partnersBox">
-      <h2>Партнёры и субподрядчики</h2>
-      <p class="muted">Укажите их ИНН (каждый с новой строки). Если кто-то попадёт в чёрный список или список аффилированных лиц, сообщим в утреннем уведомлении.</p>
+      <h2>Partners and subcontractors</h2>
+      <p class="muted">Enter their tax IDs, one per line. If any is added to the blacklist or affiliated-persons list, we'll tell you in the morning alert.</p>
       <form id="parf">
-        <label>ИНН<textarea id="partners" rows="5"></textarea></label>
-        <div><button class="btn" type="submit">Сохранить</button> <a class="btn alt" href="tools.html#bl">Проверить сейчас</a></div>
+        <label>Tax IDs<textarea id="partners" rows="5"></textarea></label>
+        <div><button class="btn" type="submit">Save</button> <a class="btn alt" href="tools.html#bl">Check now</a></div>
         <div class="msg" id="parmsg" role="status" aria-live="polite"></div>
       </form>
     </section>
 
     <section class="page hidden" id="clientsBox">
-      <h2>Клиенты</h2>
-      <p class="muted">Тариф «Консультант»: для каждого клиента выберите его отрасли. В уведомлении объявления будут сгруппированы по клиентам. Максимум: <span id="climit"></span>.</p>
+      <h2>Clients</h2>
+      <p class="muted">Consultant plan: choose industries for each client. Alerts are grouped by client. Maximum: <span id="climit"></span>.</p>
       <div id="clist"></div>
       <form id="cf" class="card" style="margin-top:16px">
-        <h3 id="cfTitle">Новый клиент</h3>
+        <h3 id="cfTitle">New client</h3>
         <input type="hidden" name="id">
-        <div class="row2"><label>Название<input type="text" name="company" required></label><label>ИНН<input type="text" name="tin" maxlength="8" inputmode="numeric"></label></div>
-        <div class="row2"><label>Почта клиента<input type="email" name="email"></label>
-          <label class="chk" style="align-self:end"><input type="checkbox" name="send_copy"><span>Отправлять уведомления и клиенту — от моего имени</span></label></div>
-        <fieldset><legend>Отрасли</legend><div class="chks" id="ccats"></div></fieldset>
-        <fieldset><legend>Типы процедур</legend><div class="chks" id="ckinds"></div></fieldset>
-        <label>ИНН партнёров клиента (для сигналов чёрного списка, каждый с новой строки)<textarea name="partners" rows="3"></textarea></label>
-        <div><button class="btn" type="submit">Сохранить клиента</button> <button class="btn alt" type="button" id="cnew">Очистить</button></div>
+        <div class="row2"><label>Name<input type="text" name="company" required></label><label>Tax ID<input type="text" name="tin" maxlength="8" inputmode="numeric"></label></div>
+        <div class="row2"><label>Client e-mail<input type="email" name="email"></label>
+          <label class="chk" style="align-self:end"><input type="checkbox" name="send_copy"><span>Also send alerts to the client, in my name</span></label></div>
+        <fieldset><legend>Industries</legend><div class="chks" id="ccats"></div></fieldset>
+        <fieldset><legend>Procedure types</legend><div class="chks" id="ckinds"></div></fieldset>
+        <label>Client's partners' tax IDs (for blacklist alerts, one per line)<textarea name="partners" rows="3"></textarea></label>
+        <div><button class="btn" type="submit">Save client</button> <button class="btn alt" type="button" id="cnew">Clear</button></div>
         <div class="msg" id="cmsg" role="status" aria-live="polite"></div>
       </form>
     </section>
 
     <section class="page" id="paybox">
-      <h2>Оплата</h2>
+      <h2>Payment</h2>
       <p class="muted" id="payline"></p>
       <div class="card" id="inv"></div>
-      <h3 style="margin-top:20px">История платежей</h3>
-      <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Сумма</th><th>Срок</th></tr></thead><tbody id="pays"></tbody></table></div>
+      <h3 style="margin-top:20px">Payment history</h3>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Amount</th><th>Period</th></tr></thead><tbody id="pays"></tbody></table></div>
     </section>
 
     <section class="page">
-      <h2>Настройки</h2>
+      <h2>Settings</h2>
       <form id="pf">
         <div class="row2">
-          <label>Организация<input type="text" name="company"></label>
-          <label>ИНН<input type="text" name="tin" inputmode="numeric" maxlength="8"></label>
-          <label>Телефон<input type="tel" name="phone" required></label>
+          <label>Company<input type="text" name="company"></label>
+          <label>Tax ID<input type="text" name="tin" inputmode="numeric" maxlength="8"></label>
+          <label>Phone<input type="tel" name="phone" required></label>
         </div>
-        <fieldset id="catsBox"><legend>Отрасли</legend><div class="chks" id="cats"></div></fieldset>
-        <fieldset><legend>Типы процедур</legend><div class="chks" id="kinds"></div></fieldset>
-        <label class="chk" id="onlyFl"><input type="checkbox" name="only_flagged"><span>Присылать только объявления с дискриминационным или сомнительным ТЗ</span></label>
-        <div><button class="btn" type="submit">Сохранить</button></div>
+        <fieldset id="catsBox"><legend>Industries</legend><div class="chks" id="cats"></div></fieldset>
+        <fieldset><legend>Procedure types</legend><div class="chks" id="kinds"></div></fieldset>
+        <label class="chk" id="onlyFl"><input type="checkbox" name="only_flagged"><span>Send only notices whose spec is flagged as biased or doubtful</span></label>
+        <div><button class="btn" type="submit">Save</button></div>
         <div class="msg" id="pmsg" role="status" aria-live="polite"></div>
       </form>
     </section>
 
     <section class="page">
-      <h2>Последние уведомления</h2>
-      <div class="tablewrap"><table><thead><tr><th>День</th><th>Объявлений</th></tr></thead><tbody id="sends"></tbody></table></div>
+      <h2>Recent alerts</h2>
+      <div class="tablewrap"><table><thead><tr><th>Day</th><th>Notices</th></tr></thead><tbody id="sends"></tbody></table></div>
     </section>
   </div>
 </div>
@@ -167,14 +167,14 @@ const A = APP, $ = id => document.getElementById(id);
 let me = null;
 const show = id => ["login", "reset", "acc"].forEach(x => $(x).classList.toggle("hidden", x !== id));
 const T = {
-  notFound: "Подписка не найдена.",
-  noPays: "Платежей пока нет",
-  noSends: "Уведомления ещё не отправлялись",
-  months: "мес.",
-  saved: "Сохранено.",
-  fail: "Не удалось сохранить:",
-  oneCat: "Выберите хотя бы одну отрасль.",
-  oneKind: "Выберите хотя бы один тип."
+  notFound: "Subscription not found.",
+  noPays: "No payments yet",
+  noSends: "No alerts sent yet",
+  months: "mo.",
+  saved: "Saved.",
+  fail: "Could not save:",
+  oneCat: "Choose at least one industry.",
+  oneKind: "Choose at least one type."
 };
 
 async function load() {
@@ -198,25 +198,25 @@ async function load() {
 
 function render() {
   const today = new Date().toISOString().slice(0, 10);
-  $("hello").textContent = me.company || "Личный кабинет";
+  $("hello").textContent = me.company || "My account";
   $("st").textContent = statusLabel(me.status); $("st").className = "status " + me.status;
-  const line = me.status === "active" ? `Оплачено до ${fmtDate(me.paid_until)}` :
-    me.status === "trial" ? `Пробный период до ${fmtDate(me.trial_until)}` :
-    me.status === "paused" ? "Уведомления приостановлены" : "Уведомления не отправляются: срок истёк";
+  const line = me.status === "active" ? `Paid until ${fmtDate(me.paid_until)}` :
+    me.status === "trial" ? `Trial until ${fmtDate(me.trial_until)}` :
+    me.status === "paused" ? "Alerts are paused" : "Alerts stopped: the period has expired";
   $("stline").textContent = line + " · " + planLabel(me.plan) + " · " + me.email;
   const w = isWatch(me.plan);
   ["catsBox", "onlyFl", "partnersBox", "tracked"].forEach(id => $(id).classList.toggle("hidden", w));
-  $("pause").textContent = me.status === "paused" ? "Возобновить уведомления" : "Приостановить уведомления";
+  $("pause").textContent = me.status === "paused" ? "Resume alerts" : "Pause alerts";
   const needPay = me.status !== "active" || (me.paid_until && me.paid_until < today);
-  $("payline").textContent = needPay ? "Чтобы продолжить, сделайте банковский перевод по реквизитам ниже." : "Чтобы продлить, сделайте новый перевод по тем же реквизитам.";
+  $("payline").textContent = needPay ? "To continue, make a bank transfer using the details below." : "To extend, make a new transfer with the same details.";
   $("inv").innerHTML = invoiceHtml(me);
   const notes = [];
-  const dupWhat = { tin: "ИНН", phone: "номером телефона", email: "адресом почты" }[me.dup_of];
-  if (dupWhat && !me.paid_until) notes.push(["bad", `Пробный период с этим ${dupWhat} уже использован. Чтобы начать получать уведомления, оплатите подписку ниже.`]);
-  if (me.tin_status === "pending") notes.push(["", "ИНН проверяется в госреестре (до 30 минут)."]);
-  if (me.tin_status === "notfound") notes.push(["bad", "ИНН не найден в госреестре (e-register.moj.am), поэтому уведомления пробного периода остановлены. Проверьте его ниже в «Настройках». Если вы ИП (ԱՁ), напишите нам через страницу «Контакты» — подтвердим вручную."]);
-  if (["ok", "mismatch", "manual"].includes(me.tin_status) && me.registry_name) notes.push(["", `В госреестре: <b>${esc(me.registry_name)}</b>`]);
-  if (hasLaunch(me)) notes.push(["", `Для вас действует стартовая цена до ${fmtDate(me.launch_until)}`]);
+  const dupWhat = { tin: "tax ID", phone: "phone number", email: "e-mail address" }[me.dup_of];
+  if (dupWhat && !me.paid_until) notes.push(["bad", `The free trial for this ${dupWhat} has already been used. To start receiving alerts, make a payment below.`]);
+  if (me.tin_status === "pending") notes.push(["", "Your tax ID is being checked in the state register (up to 30 minutes)."]);
+  if (me.tin_status === "notfound") notes.push(["bad", "Your tax ID was not found in the state register (e-register.moj.am), so trial alerts are paused. Check it under Settings below. If you are a sole trader (ԱՁ), write to us via the Contact page and we will confirm it manually."]);
+  if (["ok", "mismatch", "manual"].includes(me.tin_status) && me.registry_name) notes.push(["", `In the state register: <b>${esc(me.registry_name)}</b>`]);
+  if (hasLaunch(me)) notes.push(["", `Your launch price applies until ${fmtDate(me.launch_until)}`]);
   $("notes").innerHTML = notes.map(([k, t]) => `<div class="note ${k}">${t}</div>`).join("");
   const f = $("pf");
   f.company.value = me.company; f.tin.value = me.tin; f.phone.value = me.phone; f.only_flagged.checked = me.only_flagged;
@@ -227,32 +227,32 @@ function render() {
 $("lf").addEventListener("submit", async e => {
   e.preventDefault(); if (!sb) return say($("lmsg"), notConfigured, "err");
   const d = Object.fromEntries(new FormData(e.target));
-  say($("lmsg"), "Входим…");
+  say($("lmsg"), "Logging in…");
   const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
-  if (error) return say($("lmsg"), /confirm/i.test(error.message) ? "Сначала подтвердите почту по ссылке из письма." : "Неверная почта или пароль.", "err");
+  if (error) return say($("lmsg"), /confirm/i.test(error.message) ? "Confirm your e-mail first using the link we sent." : "Wrong e-mail or password.", "err");
   say($("lmsg"), ""); load();
 });
 $("forgot").onclick = async () => {
   if (!sb) return say($("lmsg"), notConfigured, "err");
   const email = $("lf").email.value.trim();
-  if (!email) return say($("lmsg"), "Сначала введите почту.", "err");
+  if (!email) return say($("lmsg"), "Enter your e-mail first.", "err");
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("account.html", location.href).href });
-  say($("lmsg"), error ? error.message : "Если адрес зарегистрирован, мы отправили ссылку для восстановления.", error ? "err" : "ok");
+  say($("lmsg"), error ? error.message : "If this address is registered, we sent a reset link.", error ? "err" : "ok");
 };
 $("rf").addEventListener("submit", async e => {
   e.preventDefault();
   const pw = e.target.password.value;
-  if (pw.length < 8) return say($("rmsg"), "Не менее 8 символов.", "err");
+  if (pw.length < 8) return say($("rmsg"), "At least 8 characters.", "err");
   const { error } = await sb.auth.updateUser({ password: pw });
   if (error) return say($("rmsg"), T.fail + " " + error.message, "err");
-  say($("rmsg"), "Пароль изменён.", "ok"); setTimeout(load, 800);
+  say($("rmsg"), "Password changed.", "ok"); setTimeout(load, 800);
 });
 $("pf").addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target, cats = checked(f, "cat"), kinds = checked(f, "kind");
   if (!cats.length && !isWatch(me.plan)) return say($("pmsg"), T.oneCat, "err");
   if (!kinds.length) return say($("pmsg"), T.oneKind, "err");
-  if (!phoneOk(f.phone.value)) return say($("pmsg"), "Укажите номер телефона (не менее 8 цифр).", "err");
+  if (!phoneOk(f.phone.value)) return say($("pmsg"), "Enter a phone number (at least 8 digits).", "err");
   const { error } = await sb.rpc("update_my_prefs", { p_company: f.company.value.trim(), p_tin: f.tin.value.trim(), p_phone: f.phone.value.trim(), p_categories: cats, p_kinds: kinds, p_only_flagged: f.only_flagged.checked });
   say($("pmsg"), error ? T.fail + " " + error.message : T.saved, error ? "err" : "ok");
   if (!error) load();
@@ -268,44 +268,44 @@ async function loadExtras() {
   $("cc").value = (me.cc || []).join("\n");
   if (w) $("channels").before($("flagged"));
   const bot = A.TELEGRAM_BOT && A.TELEGRAM_BOT.indexOf("ԼՐԱՑՆԵԼ") < 0 ? A.TELEGRAM_BOT : "";
-  if (me.telegram_chat_id) { $("tgline").textContent = "Подключён. Уведомления приходят в Telegram."; $("tgbtn").classList.add("hidden"); $("tgoff").classList.remove("hidden"); }
-  else if (bot) { $("tgline").textContent = "Не подключён."; $("tgbtn").href = `https://t.me/${bot}?start=${me.tg_token}`; $("tgbtn").classList.remove("hidden"); $("tgoff").classList.add("hidden"); }
-  else { $("tgline").textContent = "Telegram пока недоступен."; $("tgbtn").classList.add("hidden"); }
+  if (me.telegram_chat_id) { $("tgline").textContent = "Connected. Alerts arrive in Telegram."; $("tgbtn").classList.add("hidden"); $("tgoff").classList.remove("hidden"); }
+  else if (bot) { $("tgline").textContent = "Not connected."; $("tgbtn").href = `https://t.me/${bot}?start=${me.tg_token}`; $("tgbtn").classList.remove("hidden"); $("tgoff").classList.add("hidden"); }
+  else { $("tgline").textContent = "Telegram is not available yet."; $("tgbtn").classList.add("hidden"); }
   const { data: tr } = await sb.from("tracked").select("*").order("dl", { ascending: true });
   $("trows").innerHTML = (tr || []).map(t => `<tr><td><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.subj)}</a><br><span class="small muted">${esc(t.code)}</span></td>
-    <td class="small">${esc(t.cust)}</td><td>${esc(t.dl)}${t.reminded ? " ✓" : ""}</td><td><button class="linkbtn" data-untrack="${t.id}">Убрать</button></td></tr>`).join("")
-    || `<tr><td colspan="4" class="muted">Пока нет. Нажмите «Участвую» в уведомлении.</td></tr>`;
+    <td class="small">${esc(t.cust)}</td><td>${esc(t.dl)}${t.reminded ? " ✓" : ""}</td><td><button class="linkbtn" data-untrack="${t.id}">Remove</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">None yet. Tap "I'm bidding" in an alert.</td></tr>`;
   $("partners").value = (me.partners || []).join("\n");
   if (me.plan === "consult") {
     $("clientsBox").classList.remove("hidden"); $("climit").textContent = A.CONSULT_CLIENTS;
     checkboxes($("ccats"), A.CATEGORIES, "ccat", []); checkboxes($("ckinds"), A.KINDS, "ckind", A.KINDS.map(k => k[0]));
     const { data: cl } = await sb.from("clients").select("*").order("created_at");
     window.CLIENTS = cl || [];
-    $("clist").innerHTML = CLIENTS.length ? `<div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Отрасли</th><th></th></tr></thead><tbody>` +
+    $("clist").innerHTML = CLIENTS.length ? `<div class="tablewrap"><table><thead><tr><th>Client</th><th>Industries</th><th></th></tr></thead><tbody>` +
       CLIENTS.map(c => `<tr><td><b>${esc(c.company)}</b><br><span class="small muted">${esc(c.tin)}</span></td><td class="small">${c.categories.map(catName).map(esc).join(", ")}${c.send_copy && c.email ? `<br>✉ ${esc(c.email)}` : ""}</td>
-      <td><button class="linkbtn" data-cedit="${c.id}">Изменить</button> · <button class="linkbtn" data-cdel="${c.id}">Удалить</button></td></tr>`).join("") + "</tbody></table></div>"
-      : `<p class="muted">Клиентов пока нет.</p>`;
+      <td><button class="linkbtn" data-cedit="${c.id}">Edit</button> · <button class="linkbtn" data-cdel="${c.id}">Delete</button></td></tr>`).join("") + "</tbody></table></div>"
+      : `<p class="muted">No clients yet.</p>`;
   }
 }
 $("nlang").onchange = async e => {
   const { error } = await sb.rpc("set_lang", { p_lang: e.target.value });
-  say($("chmsg"), error ? T.fail + " " + error.message : "Язык уведомлений изменён.", error ? "err" : "ok");
+  say($("chmsg"), error ? T.fail + " " + error.message : "Alert language changed.", error ? "err" : "ok");
   if (!error) me.lang = e.target.value;
 };
 $("emailOn").onchange = async e => {
   const { error } = await sb.rpc("set_channels", { p_email: e.target.checked });
-  say($("chmsg"), error ? error.message : (e.target.checked ? "Письма включены." : "Письма отключены."), error ? "err" : "ok");
+  say($("chmsg"), error ? error.message : (e.target.checked ? "E-mails are on." : "E-mails are off."), error ? "err" : "ok");
 };
 $("weeklyOn").onchange = async e => {
   const { error } = await sb.rpc("set_weekly", { p_on: e.target.checked });
-  say($("chmsg"), error ? error.message : (e.target.checked ? "Итоги недели включены." : "Итоги недели отключены."), error ? "err" : "ok");
+  say($("chmsg"), error ? error.message : (e.target.checked ? "Weekly recap is on." : "Weekly recap is off."), error ? "err" : "ok");
 };
 $("ccf").addEventListener("submit", async e => {
   e.preventDefault();
   const list = $("cc").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
   const bad = list.filter(x => !/^\S+@\S+\.\S+$/.test(x));
-  if (bad.length) return say($("chmsg"), "Проверьте адреса: " + bad.join(", "), "err");
-  if (list.length > A.WATCH_CC) return say($("chmsg"), "Не более 5 адресов.", "err");
+  if (bad.length) return say($("chmsg"), "Check the addresses: " + bad.join(", "), "err");
+  if (list.length > A.WATCH_CC) return say($("chmsg"), "At most 5 addresses.", "err");
   const { data, error } = await sb.rpc("set_cc", { p_emails: list });
   say($("chmsg"), error ? T.fail + " " + error.message : `${T.saved} (${data})`, error ? "err" : "ok");
 });
@@ -315,7 +315,7 @@ $("parf").addEventListener("submit", async e => {
   e.preventDefault();
   const tins = $("partners").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
   const bad = tins.filter(t => !/^\d{8}$/.test(t));
-  if (bad.length) return say($("parmsg"), "Проверьте ИНН (8 цифр): " + bad.join(", "), "err");
+  if (bad.length) return say($("parmsg"), "Check the tax IDs (8 digits): " + bad.join(", "), "err");
   const { error } = await sb.rpc("set_partners", { p_tins: tins });
   say($("parmsg"), error ? error.message : `${T.saved} (${tins.length})`, error ? "err" : "ok");
 });
@@ -324,7 +324,7 @@ function clientForm(c) {
   cf.id.value = c ? c.id : ""; cf.company.value = c ? c.company : ""; cf.tin.value = c ? c.tin : "";
   cf.email.value = c ? (c.email || "") : ""; cf.send_copy.checked = !!(c && c.send_copy); cf.partners.value = c ? (c.partners || []).join("\n") : "";
   checkboxes($("ccats"), A.CATEGORIES, "ccat", c ? c.categories : []); checkboxes($("ckinds"), A.KINDS, "ckind", c ? c.kinds : A.KINDS.map(k => k[0]));
-  $("cfTitle").textContent = c ? "Изменить: " + c.company : "Новый клиент";
+  $("cfTitle").textContent = c ? "Edit: " + c.company : "New client";
 }
 $("cnew").onclick = () => clientForm(null);
 $("clist").addEventListener("click", async e => {
@@ -334,15 +334,15 @@ $("clist").addEventListener("click", async e => {
 cf.addEventListener("submit", async e => {
   e.preventDefault();
   const cats = checked(cf, "ccat"), kinds = checked(cf, "ckind");
-  if (!cf.company.value.trim()) return say($("cmsg"), "Укажите название.", "err");
+  if (!cf.company.value.trim()) return say($("cmsg"), "Enter the name.", "err");
   if (!cats.length) return say($("cmsg"), T.oneCat, "err");
-  if (cf.send_copy.checked && !/^\S+@\S+\.\S+$/.test(cf.email.value.trim())) return say($("cmsg"), "Укажите почту клиента.", "err");
+  if (cf.send_copy.checked && !/^\S+@\S+\.\S+$/.test(cf.email.value.trim())) return say($("cmsg"), "Enter the client's e-mail.", "err");
   const partners = cf.partners.value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
   const badP = partners.filter(t => !/^\d{8}$/.test(t));
-  if (badP.length) return say($("cmsg"), "Проверьте ИНН (8 цифр): " + badP.join(", "), "err");
+  if (badP.length) return say($("cmsg"), "Check the tax IDs (8 digits): " + badP.join(", "), "err");
   const { error } = await sb.rpc("upsert_client", { p_id: cf.id.value ? +cf.id.value : null, p_company: cf.company.value.trim(), p_tin: cf.tin.value.trim(), p_categories: cats, p_kinds: kinds,
     p_email: cf.email.value.trim(), p_send_copy: cf.send_copy.checked, p_partners: partners });
-  if (error) return say($("cmsg"), /limit/.test(error.message) ? "Достигнут лимит клиентов." : error.message, "err");
+  if (error) return say($("cmsg"), /limit/.test(error.message) ? "You've reached the client limit." : error.message, "err");
   say($("cmsg"), T.saved, "ok"); clientForm(null); loadExtras();
 });
 
@@ -357,17 +357,17 @@ if (recovering) show("reset"); else load();
     <div class="fcols">
       <div class="fbrand">
         <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
-        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
+        <p class="small">Armenian public tender alerts for suppliers, by industry, every morning.</p>
+        <p class="small indep">GnumnerAI is an independent private service. It is not a government body and is not affiliated with Armenia's Ministry of Finance or the official gnumner.minfin.am website.</p>
       </div>
-      <div><h4>Сервис</h4>
-        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
-        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
-      <div><h4>Полезное</h4>
-        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
-        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
-      <div><h4>Документы</h4>
-        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
+      <div><h4>Product</h4>
+        <a href="features.html">Features</a><a href="pricing.html">Pricing</a>
+        <a href="tools.html">Tools</a><a href="signup.html">Sign up</a></div>
+      <div><h4>Resources</h4>
+        <a href="law-2027.html">New law 2027</a><a href="faq.html">FAQ</a>
+        <a href="about.html">About</a><a href="contact.html">Contact</a></div>
+      <div><h4>Legal</h4>
+        <a href="terms.html">Terms of use</a><a href="terms.html#privacy">Privacy</a></div>
     </div>
     <footer></footer>
   </div>

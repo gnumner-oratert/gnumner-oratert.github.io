@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Мониторинг | GnumnerAI</title>
-<meta name="description" content="Архив отмеченных объявлений и проверка по чёрному списку">
-<meta property="og:title" content="Мониторинг | GnumnerAI">
-<meta property="og:description" content="Архив отмеченных объявлений и проверка по чёрному списку">
+<title>Monitoring | GnumnerAI</title>
+<meta name="description" content="Archive of flagged notices and blacklist check">
+<meta property="og:title" content="Monitoring | GnumnerAI">
+<meta property="og:description" content="Archive of flagged notices and blacklist check">
 <meta name="robots" content="noindex">
 <link rel="alternate" hreflang="hy" href="../monitor.html"><link rel="alternate" hreflang="ru" href="../ru/monitor.html"><link rel="alternate" hreflang="en" href="../en/monitor.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -19,22 +19,22 @@
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="mast">
     <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Основное меню">
-        <a data-nav="features" href="features.html">Возможности</a>
-        <a data-nav="pricing" href="pricing.html">Цены</a>
-        <a data-nav="tools" href="tools.html">Инструменты</a>
-        <a data-nav="law" href="law-2027.html">Закон 2027</a>
+      <nav aria-label="Main">
+        <a data-nav="features" href="features.html">Features</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="tools" href="tools.html">Tools</a>
+        <a data-nav="law" href="law-2027.html">Law 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Язык"><a href="../monitor.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/monitor.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/monitor.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" aria-current="page" class="login" href="account.html">Войти</a>
-        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
+        <div class="langs" aria-label="Language"><a href="../monitor.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/monitor.html" hreflang="ru" lang="ru">Рус</a><a href="../en/monitor.html" hreflang="en" lang="en" aria-current="true">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Log in</a>
+        <a class="btn accent sm" href="signup.html">Try free</a>
       </div>
     </div>
   </header>
@@ -86,17 +86,17 @@ tr.hit td{background:var(--flag-soft)}
 </style>
 <div class="wrap">
   <header class="mon-head">
-    <a class="back" href="account.html">← Личный кабинет</a>
-    <h1>Мониторинг</h1>
-    <p class="mon-sum" id="sum">Загружаем…</p>
+    <a class="back" href="account.html">← My account</a>
+    <h1>Monitoring</h1>
+    <p class="mon-sum" id="sum">Loading…</p>
   </header>
 
   <div class="msg" id="gate" role="status"></div>
 
   <div id="ws" class="hidden">
     <div class="mtabs" role="tablist">
-      <button role="tab" aria-selected="true" aria-controls="p-fl" id="t-fl">Отмеченные объявления</button>
-      <button role="tab" aria-selected="false" aria-controls="p-bl" id="t-bl">Чёрный список</button>
+      <button role="tab" aria-selected="true" aria-controls="p-fl" id="t-fl">Flagged notices</button>
+      <button role="tab" aria-selected="false" aria-controls="p-bl" id="t-bl">Blacklist</button>
     </div>
 
     <section id="p-fl" role="tabpanel" aria-labelledby="t-fl">
@@ -104,23 +104,23 @@ tr.hit td{background:var(--flag-soft)}
         <div class="chips" id="kinds"></div>
         <div class="chips" id="flags"></div>
         <div class="mrow">
-          <input type="search" id="q" placeholder="Поиск: заказчик, код, предмет…" aria-label="Поиск">
-          <select id="day" aria-label="День"></select>
+          <input type="search" id="q" placeholder="Search: buyer, code, subject…" aria-label="Search">
+          <select id="day" aria-label="Day"></select>
           <span class="mcount" id="cnt"></span>
         </div>
       </div>
       <div id="list"></div>
-      <p><button class="btn alt hidden" id="more">Показать ещё</button></p>
-      <p class="small muted">Пометка — результат автоматической проверки, а не юридическое заключение. Перед публикацией или обжалованием сверяйтесь с оригиналом приглашения.</p>
+      <p><button class="btn alt hidden" id="more">Show more</button></p>
+      <p class="small muted">A flag is the result of an automatic check, not a legal opinion. Check the original invitation before publishing or appealing.</p>
     </section>
 
     <section id="p-bl" role="tabpanel" aria-labelledby="t-bl" hidden>
       <div class="blbox">
-        <h2 style="margin:0 0 6px;font-size:clamp(22px,2.4vw,28px);line-height:1.25">Проверьте, есть ли организация в чёрном списке</h2>
-        <p class="muted" style="margin:0 0 16px">Поиск по списку участников, лишённых права участвовать в закупках, и по списку связанных с ними организаций.</p>
+        <h2 style="margin:0 0 6px;font-size:clamp(22px,2.4vw,28px);line-height:1.25">Check whether an organisation is blacklisted</h2>
+        <p class="muted" style="margin:0 0 16px">Searches the list of bidders barred from public procurement and the list of organisations affiliated with them.</p>
         <form id="bf">
-          <label>ИНН (8 цифр) или название<input type="text" id="bq" placeholder="например: 01053569"></label>
-          <button class="btn" type="submit">Проверить</button>
+          <label>Tax ID (8 digits) or name<input type="text" id="bq" placeholder="e.g. 01053569"></label>
+          <button class="btn" type="submit">Check</button>
         </form>
         <ul class="src" id="bsrc"></ul>
       </div>
@@ -133,7 +133,7 @@ tr.hit td{background:var(--flag-soft)}
 const A = APP, $ = id => document.getElementById(id);
 const clean = s => String(s ?? "").replace(/\uf6b6/g, "«").replace(/\uf6b7/g, "»").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ue000-\uf8ff]/g, "");
 const KIND = Object.fromEntries(A.KINDS);
-const FV = { risk: "Возможно ограничивающее", warn: "Требует внимания" };
+const FV = { risk: "Possibly restrictive", warn: "Worth a look" };
 const today = new Date().toISOString().slice(0, 10);
 let ALL = [], VIEW = [], shown = 0, fKind = "", fFlag = "";
 const tr = (t, k) => (LANG !== "hy" && t[k + "_" + LANG]) || t[k];
@@ -158,10 +158,10 @@ async function start() {
   }
   $("ws").classList.remove("hidden");
   if (!ALL.length) {
-    $("sum").textContent = "Архив доступен при активной подписке или пробном периоде. Если она активна — отмеченных объявлений пока нет.";
+    $("sum").textContent = "The archive is available during an active subscription or trial. If yours is active, there are no flagged notices yet.";
   } else summary();
   const days = [...new Set(ALL.map(t => t.day))];
-  $("day").innerHTML = `<option value="">Все дни</option>` + days.map(d => `<option value="${d}">${fmtDate(d)} · ${ALL.filter(t => t.day === d).length}</option>`).join("");
+  $("day").innerHTML = `<option value="">All days</option>` + days.map(d => `<option value="${d}">${fmtDate(d)} · ${ALL.filter(t => t.day === d).length}</option>`).join("");
   chips(); filter();
   if (location.hash === "#bl") $("t-bl").click();
 }
@@ -171,16 +171,16 @@ function summary() {
   const m = ALL.filter(t => t.day >= d30), r = m.filter(t => t.v === "risk").length;
   const by = {}; m.forEach(t => { const c = clean(t.cust); if (c) by[c] = (by[c] || 0) + 1; });
   const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-  $("sum").innerHTML = `За последние 30 дней — <b>${fmtNum(m.length)}</b> отмеченных объявлений, из них <b class="r">${fmtNum(r)}</b> с возможно ограничивающими требованиями.`
-    + (top && top[1] > 1 ? ` Чаще всего — ${esc(top[0])} (${top[1]})${"."}` : "");
+  $("sum").innerHTML = `In the last 30 days: <b>${fmtNum(m.length)}</b> flagged notices, of which <b class="r">${fmtNum(r)}</b> possibly restrictive.`
+    + (top && top[1] > 1 ? ` Most often: ${esc(top[0])} (${top[1]})${"."}` : "");
 }
 
 function chips() {
   const base = ALL.filter(t => !fFlag || t.v === fFlag);
-  const k = [["", "Все", base.length]].concat(A.KINDS.map(([id, n]) => [id, n, base.filter(t => t.kind === id).length]).filter(x => x[2]));
+  const k = [["", "All", base.length]].concat(A.KINDS.map(([id, n]) => [id, n, base.filter(t => t.kind === id).length]).filter(x => x[2]));
   $("kinds").innerHTML = k.map(([id, n, c]) => `<button class="chip" data-k="${id}" aria-pressed="${fKind === id}">${n} · ${c}</button>`).join("");
   const b2 = ALL.filter(t => !fKind || t.kind === fKind);
-  $("flags").innerHTML = [["", "Все пометки", b2.length, ""], ["risk", FV.risk, b2.filter(t => t.v === "risk").length, "r"], ["warn", FV.warn, b2.filter(t => t.v === "warn").length, "w"]]
+  $("flags").innerHTML = [["", "All flags", b2.length, ""], ["risk", FV.risk, b2.filter(t => t.v === "risk").length, "r"], ["warn", FV.warn, b2.filter(t => t.v === "warn").length, "w"]]
     .map(([id, n, c, cl]) => `<button class="chip ${cl}" data-f="${id}" aria-pressed="${fFlag === id}">${n} · ${c}</button>`).join("");
 }
 $("kinds").onclick = e => { const b = e.target.closest("[data-k]"); if (b) { fKind = b.dataset.k; chips(); filter(); } };
@@ -202,20 +202,20 @@ function card(t) {
     <h3><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(clean(t.subj))}</a></h3>${alt}
     <div class="cust">${esc(clean(t.cust))}</div>
     <div class="why ${v}">${esc(clean(tr(t, "note")))}</div></div>
-    <aside>Срок подачи заявок<b>${esc(t.dl || "—")}</b>Опубликовано: ${fmtDate(t.day)}
-    <a class="btn alt" href="${esc(t.url)}" target="_blank" rel="noopener">Открыть приглашение ↗</a>
-    <a class="btn alt" href="notice.html?k=${encodeURIComponent(t.kind + ":" + (t.code && t.code !== "—" ? t.code : t.url))}">🤖 Подробнее и вопрос ИИ</a>
-    <button class="copy" data-url="${esc(t.url)}">Скопировать ссылку</button></aside></article>`;
+    <aside>Bid deadline<b>${esc(t.dl || "—")}</b>Published: ${fmtDate(t.day)}
+    <a class="btn alt" href="${esc(t.url)}" target="_blank" rel="noopener">Open the invitation ↗</a>
+    <a class="btn alt" href="notice.html?k=${encodeURIComponent(t.kind + ":" + (t.code && t.code !== "—" ? t.code : t.url))}">🤖 Details and ask AI</a>
+    <button class="copy" data-url="${esc(t.url)}">Copy link</button></aside></article>`;
 }
 function more() {
   const next = VIEW.slice(shown, shown + 50); shown += next.length;
-  $("list").insertAdjacentHTML("beforeend", next.map(card).join("") || (shown ? "" : `<p class="muted" style="margin:22px 0">По этим фильтрам ничего не найдено.</p>`));
+  $("list").insertAdjacentHTML("beforeend", next.map(card).join("") || (shown ? "" : `<p class="muted" style="margin:22px 0">Nothing matches these filters.</p>`));
   $("more").classList.toggle("hidden", shown >= VIEW.length);
 }
 $("more").onclick = more;
 $("list").onclick = async e => {
   const b = e.target.closest(".copy"); if (!b) return;
-  try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = "Скопировано ✓"; } catch (_) { prompt("URL", b.dataset.url); }
+  try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = "Copied ✓"; } catch (_) { prompt("URL", b.dataset.url); }
 };
 
 // blacklist
@@ -224,26 +224,26 @@ const norm = s => clean(s).toLowerCase().replace(/[«»"“”().,]/g, " ").repl
 async function loadBL() {
   if (BL) return BL;
   try { BL = await (await fetch(`${A.DATA_URL}/blacklist.json`, { cache: "no-cache" })).json(); }
-  catch (e) { say($("bmsg"), "Список не загрузился. Попробуйте позже.", "err"); return null; }
+  catch (e) { say($("bmsg"), "The list failed to load. Please try later.", "err"); return null; }
   const act = new Set(BL.list.filter(x => x.until >= today).map(x => x.tin || norm(x.n))).size;
-  $("bsrc").innerHTML = `<li><span>Чёрный список: <b>${fmtDate(BL.src.list_date)}</b>, действующий запрет: <b>${fmtNum(act)}</b> участн. · <a href="${esc(BL.src.list)}" target="_blank" rel="noopener">файл</a></span></li>
-    <li><span>Аффилированные: <b>${fmtDate(BL.src.aff_date)}</b>, <b>${fmtNum(BL.aff.length)}</b> организаций · <a href="${esc(BL.src.aff)}" target="_blank" rel="noopener">файл</a></span></li>`;
+  $("bsrc").innerHTML = `<li><span>Blacklist: <b>${fmtDate(BL.src.list_date)}</b>, currently barred: <b>${fmtNum(act)}</b> bidders · <a href="${esc(BL.src.list)}" target="_blank" rel="noopener">file</a></span></li>
+    <li><span>Affiliated: <b>${fmtDate(BL.src.aff_date)}</b>, <b>${fmtNum(BL.aff.length)}</b> organisations · <a href="${esc(BL.src.aff)}" target="_blank" rel="noopener">file</a></span></li>`;
   return BL;
 }
 $("bf").addEventListener("submit", async e => {
   e.preventDefault();
   const q = $("bq").value.trim();
-  if (q.length < 3) return say($("bmsg"), "Введите ИНН (8 цифр) или не менее 3 букв названия.", "err");
+  if (q.length < 3) return say($("bmsg"), "Enter the tax ID (8 digits) or at least 3 letters of the name.", "err");
   if (!(await loadBL())) return;
   const isTin = /^\d{8}$/.test(q), nq = norm(q);
   const list = BL.list.filter(x => isTin ? x.tin === q : norm(x.n).includes(nq));
   const aff = BL.aff.filter(x => isTin ? (x.tin === q || x.of_tin === q) : (norm(x.n).includes(nq) || norm(x.of).includes(nq)));
   const active = list.filter(x => x.until >= today);
-  say($("bmsg"), active.length ? "Организация в чёрном списке." : aff.length ? "Организация связана с участником из чёрного списка." : list.length ? "Была в чёрном списке, запрет истёк." : "Не найдена ни в чёрном списке, ни среди аффилированных.",
+  say($("bmsg"), active.length ? "The organisation is blacklisted." : aff.length ? "The organisation is affiliated with a blacklisted bidder." : list.length ? "Was blacklisted; the ban has ended." : "Not found in the blacklist or among affiliated organisations.",
     active.length || aff.length ? "err" : "ok");
-  $("bres").innerHTML = (list.length ? `<h3 style="margin-top:22px">Чёрный список</h3><div class="tablewrap"><table><thead><tr><th>Участник</th><th>ИНН</th><th>До</th><th>Заказчик и процедура</th></tr></thead><tbody>` +
-    list.map(x => `<tr class="${x.until >= today ? "hit" : ""}"><td>${esc(clean(x.n))}</td><td>${esc(x.tin || "—")}</td><td>${fmtDate(x.until)}${x.until >= today ? "" : " (истёк)"}</td><td class="small">${esc(clean([x.buyer, x.code, x.item].filter(Boolean).join(", ")) || "—")}</td></tr>`).join("") + "</tbody></table></div>" : "") +
-    (aff.length ? `<h3 style="margin-top:22px">Аффилированные организации</h3><div class="tablewrap"><table><thead><tr><th>Организация</th><th>ИНН</th><th>Связана с</th></tr></thead><tbody>` +
+  $("bres").innerHTML = (list.length ? `<h3 style="margin-top:22px">Blacklist</h3><div class="tablewrap"><table><thead><tr><th>Bidder</th><th>Tax ID</th><th>Until</th><th>Buyer and procedure</th></tr></thead><tbody>` +
+    list.map(x => `<tr class="${x.until >= today ? "hit" : ""}"><td>${esc(clean(x.n))}</td><td>${esc(x.tin || "—")}</td><td>${fmtDate(x.until)}${x.until >= today ? "" : " (ended)"}</td><td class="small">${esc(clean([x.buyer, x.code, x.item].filter(Boolean).join(", ")) || "—")}</td></tr>`).join("") + "</tbody></table></div>" : "") +
+    (aff.length ? `<h3 style="margin-top:22px">Affiliated organisations</h3><div class="tablewrap"><table><thead><tr><th>Organisation</th><th>Tax ID</th><th>Linked to</th></tr></thead><tbody>` +
     aff.map(x => `<tr><td>${esc(clean(x.n))}</td><td>${esc(x.tin)}</td><td>${esc(clean(x.of))} (${esc(x.of_tin)})</td></tr>`).join("") + "</tbody></table></div>" : "");
 });
 start();
@@ -255,17 +255,17 @@ start();
     <div class="fcols">
       <div class="fbrand">
         <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
-        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
+        <p class="small">Armenian public tender alerts for suppliers, by industry, every morning.</p>
+        <p class="small indep">GnumnerAI is an independent private service. It is not a government body and is not affiliated with Armenia's Ministry of Finance or the official gnumner.minfin.am website.</p>
       </div>
-      <div><h4>Сервис</h4>
-        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
-        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
-      <div><h4>Полезное</h4>
-        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
-        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
-      <div><h4>Документы</h4>
-        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
+      <div><h4>Product</h4>
+        <a href="features.html">Features</a><a href="pricing.html">Pricing</a>
+        <a href="tools.html">Tools</a><a href="signup.html">Sign up</a></div>
+      <div><h4>Resources</h4>
+        <a href="law-2027.html">New law 2027</a><a href="faq.html">FAQ</a>
+        <a href="about.html">About</a><a href="contact.html">Contact</a></div>
+      <div><h4>Legal</h4>
+        <a href="terms.html">Terms of use</a><a href="terms.html#privacy">Privacy</a></div>
     </div>
     <footer></footer>
   </div>

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Объявление | GnumnerAI</title>
-<meta name="description" content="Подробности объявления и вопрос ИИ">
-<meta property="og:title" content="Объявление | GnumnerAI">
-<meta property="og:description" content="Подробности объявления и вопрос ИИ">
+<title>Notice | GnumnerAI</title>
+<meta name="description" content="Notice details and ask AI">
+<meta property="og:title" content="Notice | GnumnerAI">
+<meta property="og:description" content="Notice details and ask AI">
 <meta name="robots" content="noindex">
 <link rel="alternate" hreflang="hy" href="../notice.html"><link rel="alternate" hreflang="ru" href="../ru/notice.html"><link rel="alternate" hreflang="en" href="../en/notice.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -19,22 +19,22 @@
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="mast">
     <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Основное меню">
-        <a data-nav="features" href="features.html">Возможности</a>
-        <a data-nav="pricing" href="pricing.html">Цены</a>
-        <a data-nav="tools" href="tools.html">Инструменты</a>
-        <a data-nav="law" href="law-2027.html">Закон 2027</a>
+      <nav aria-label="Main">
+        <a data-nav="features" href="features.html">Features</a>
+        <a data-nav="pricing" href="pricing.html">Pricing</a>
+        <a data-nav="tools" href="tools.html">Tools</a>
+        <a data-nav="law" href="law-2027.html">Law 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Язык"><a href="../notice.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/notice.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/notice.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" aria-current="page" class="login" href="account.html">Войти</a>
-        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
+        <div class="langs" aria-label="Language"><a href="../notice.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/notice.html" hreflang="ru" lang="ru">Рус</a><a href="../en/notice.html" hreflang="en" lang="en" aria-current="true">Eng</a></div>
+        <a data-nav="account" aria-current="page" class="login" href="account.html">Log in</a>
+        <a class="btn accent sm" href="signup.html">Try free</a>
       </div>
     </div>
   </header>
@@ -69,7 +69,7 @@
 .muted-note{font-size:13px;color:var(--ink-2);margin-top:10px}
 </style>
 <div class="wrap nt">
-  <a class="back" href="monitor.html" id="back">← Назад</a>
+  <a class="back" href="monitor.html" id="back">← Back</a>
   <div class="msg" id="gate" role="status" style="margin-top:16px"></div>
   <div id="view" class="hidden">
     <div style="margin-top:14px"><span class="pill" id="kind"></span><span class="small muted" id="code"></span></div>
@@ -80,16 +80,16 @@
     <div id="blocks"></div>
 
     <section class="blk ask" id="askBox">
-      <h2>🤖 Спросите ИИ об этом объявлении</h2>
-      <p class="small muted" style="margin:0 0 10px">ИИ отвечает только по тексту этого объявления и цитирует нужный фрагмент.</p>
+      <h2>🤖 Ask AI about this notice</h2>
+      <p class="small muted" style="margin:0 0 10px">The AI answers only from this notice's text and quotes the relevant part.</p>
       <div class="sugg" id="sugg"></div>
       <form id="af">
-        <textarea id="q" maxlength="500" placeholder="Например: предусмотрена ли предоплата?"></textarea>
-        <div style="margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn accent" type="submit" id="ago">Спросить</button><span class="small muted" id="left"></span></div>
+        <textarea id="q" maxlength="500" placeholder="e.g. Is there a prepayment?"></textarea>
+        <div style="margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn accent" type="submit" id="ago">Ask</button><span class="small muted" id="left"></span></div>
       </form>
       <div class="msg" id="amsg" role="status" aria-live="polite" style="margin-top:10px"></div>
       <div class="qa" id="qa"></div>
-      <p class="muted-note">Ответы автоматические и могут содержать ошибки. Перед подачей заявки сверяйтесь с оригиналом приглашения.</p>
+      <p class="muted-note">Answers are automatic and may be wrong. Check the original invitation before bidding.</p>
     </section>
   </div>
 </div>
@@ -99,20 +99,20 @@ const KEY = qs("k");
 const KIND = Object.fromEntries(A.KINDS);
 const L = (n, k) => (LANG !== "hy" && n.tr && n.tr[LANG] && n.tr[LANG][k]) || n[k];
 const list = (n, k) => { const v = L(n, k); return Array.isArray(v) ? v.filter(Boolean) : []; };
-const amd = n => n ? fmtNum(n) + " драм" : "—";
-const SUGG = ["Предусмотрена ли предоплата?", "Какие документы нужны с заявкой?",
-  "Куда и когда поставлять?", "Нужен ли образец или гарантия?",
-  "Какие штрафы за просрочку?"];
+const amd = n => n ? fmtNum(n) + " AMD" : "—";
+const SUGG = ["Is there a prepayment?", "What documents go with the bid?",
+  "Where and when is delivery?", "Is a sample or guarantee required?",
+  "What are the late-delivery penalties?"];
 let LEFT = null;
 
 async function start() {
   if (!sb) return say($("gate"), notConfigured, "err");
-  if (!KEY) return say($("gate"), "Ссылка неполная. Откройте её из уведомления.", "err");
+  if (!KEY) return say($("gate"), "The link is incomplete. Open it from an alert.", "err");
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { location.href = "account.html?next=notice&k=" + encodeURIComponent(KEY); return; }
   const { data: n, error } = await sb.from("notices").select("key,day,kind,code,subj,cust,dl,url,price,v,note,sum,req,docs,traps,tr,hint").eq("key", KEY).maybeSingle();
   if (error) return say($("gate"), error.message, "err");
-  if (!n) return say($("gate"), "Объявление не найдено. Подробности доступны при активной подписке или пробном периоде, для объявлений за последние 45 дней.", "err");
+  if (!n) return say($("gate"), "Notice not found. Details are available with an active subscription or trial, for notices from the last 45 days.", "err");
   render(n); $("view").classList.remove("hidden");
   const { data: hist } = await sb.from("ask_log").select("q,a,created_at").eq("key", KEY).order("created_at", { ascending: true });
   (hist || []).forEach(h => addQA(h.q, h.a));
@@ -122,29 +122,29 @@ function render(n) {
   document.title = n.subj + " — GnumnerAI";
   $("kind").textContent = KIND[n.kind] || ""; $("code").textContent = n.code || "";
   $("subj").textContent = L(n, "subj"); $("cust").textContent = n.cust;
-  $("facts").innerHTML = `<div>Срок подачи заявок<b>${esc(n.dl || "—")}</b></div>` +
-    (n.price ? `<div>Сметная стоимость<b>${amd(n.price)}</b></div>` : "") +
-    `<div>Опубликовано<b>${fmtDate(n.day)}</b></div>`;
+  $("facts").innerHTML = `<div>Bid deadline<b>${esc(n.dl || "—")}</b></div>` +
+    (n.price ? `<div>Estimated price<b>${amd(n.price)}</b></div>` : "") +
+    `<div>Published<b>${fmtDate(n.day)}</b></div>`;
   const tq = new URLSearchParams({ u: n.url, c: n.code, s: n.subj, k: n.cust, d: n.dl });
-  $("acts").innerHTML = `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Открыть приглашение ↗</a>
-    <a class="btn alt" href="track.html?${tq}">Участвую (напомнить)</a>` +
-    (n.v === "risk" || n.v === "warn" ? `<a class="btn alt" href="letter.html?${new URLSearchParams({ u: n.url, c: n.code, s: n.subj, k: n.cust, d: n.dl, n: n.note })}">Письмо заказчику</a>` : "");
+  $("acts").innerHTML = `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open the invitation ↗</a>
+    <a class="btn alt" href="track.html?${tq}">I'm bidding (remind me)</a>` +
+    (n.v === "risk" || n.v === "warn" ? `<a class="btn alt" href="letter.html?${new URLSearchParams({ u: n.url, c: n.code, s: n.subj, k: n.cust, d: n.dl, n: n.note })}">Letter to the buyer</a>` : "");
   const B = [];
   if (n.v === "risk" || n.v === "warn")
-    B.push(`<section class="blk ${n.v === "risk" ? "flag" : "warn"}"><h2>${n.v === "risk" ? "Возможно ограничивающее требование" : "Обратите внимание"}</h2><p style="margin:0">${esc(L(n, "note"))}</p></section>`);
-  if (L(n, "sum")) B.push(`<section class="blk"><h2>Кратко</h2><p style="margin:0">${esc(L(n, "sum"))}</p></section>`);
-  if (list(n, "docs").length) B.push(`<section class="blk"><h2>📋 Что подготовить</h2><ul class="check">${list(n, "docs").map((d, i) => `<li><input type="checkbox" id="d${i}"><label for="d${i}">${esc(d)}</label></li>`).join("")}</ul></section>`);
-  if (list(n, "req").length) B.push(`<section class="blk"><h2>Условия, которые стоит проверить</h2><ul>${list(n, "req").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
-  if (list(n, "traps").length) B.push(`<section class="blk warn"><h2>⚠️ На что обратить внимание</h2><ul class="traps">${list(n, "traps").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+    B.push(`<section class="blk ${n.v === "risk" ? "flag" : "warn"}"><h2>${n.v === "risk" ? "Possibly restrictive requirement" : "Worth a closer look"}</h2><p style="margin:0">${esc(L(n, "note"))}</p></section>`);
+  if (L(n, "sum")) B.push(`<section class="blk"><h2>Summary</h2><p style="margin:0">${esc(L(n, "sum"))}</p></section>`);
+  if (list(n, "docs").length) B.push(`<section class="blk"><h2>📋 What to prepare</h2><ul class="check">${list(n, "docs").map((d, i) => `<li><input type="checkbox" id="d${i}"><label for="d${i}">${esc(d)}</label></li>`).join("")}</ul></section>`);
+  if (list(n, "req").length) B.push(`<section class="blk"><h2>Conditions to check</h2><ul>${list(n, "req").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  if (list(n, "traps").length) B.push(`<section class="blk warn"><h2>⚠️ Watch out for</h2><ul class="traps">${list(n, "traps").map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
   const h = n.hint;
   if (h && (h.med != null || (h.lots || []).length)) {
     let s = "";
     if (h.med != null) {
-      s += `<p style="margin:0 0 8px">В <b>${h.nd}</b> похожих аукционах цена победителя была в среднем на <b>${Math.round(h.med * 100)}%</b> ниже сметной${h.bids ? `, обычно <b>${h.bids}</b> участников` : ""}.</p>`;
-      if (h.range) s += `<p style="margin:0 0 8px">Для этой закупки — примерно <b>${amd(h.range[0])} – ${amd(h.range[1])}</b>.</p>`;
+      s += `<p style="margin:0 0 8px">In <b>${h.nd}</b> similar auctions the winning price was on average <b>${Math.round(h.med * 100)}%</b> below the estimate${h.bids ? `, usually <b>${h.bids}</b> bidders` : ""}.</p>`;
+      if (h.range) s += `<p style="margin:0 0 8px">For this notice: roughly <b>${amd(h.range[0])} – ${amd(h.range[1])}</b>.</p>`;
     }
-    s += `<ul class="lots">${(h.lots || []).map(x => `<li>«${esc(x.name)}» — <b>${esc(x.win || "—")}</b>, ${amd(x.wp)}${x.est ? ` (смета: ${amd(x.est)})` : ""}, ${esc(x.buyer)}, ${esc((x.d || "").slice(0, 7))}${x.n ? `, ${x.n} участн.` : ""}${x.same ? ` · <b style="color:var(--stamp)">этот заказчик</b>` : ""}</li>`).join("")}</ul>`;
-    B.push(`<section class="blk"><h2>📊 Похожие прошлые аукционы</h2>${s}<p class="muted-note">Статистика электронных аукционов, а не гарантия.</p></section>`);
+    s += `<ul class="lots">${(h.lots || []).map(x => `<li>«${esc(x.name)}» — <b>${esc(x.win || "—")}</b>, ${amd(x.wp)}${x.est ? ` (estimate: ${amd(x.est)})` : ""}, ${esc(x.buyer)}, ${esc((x.d || "").slice(0, 7))}${x.n ? `, ${x.n} bidders` : ""}${x.same ? ` · <b style="color:var(--stamp)">this buyer</b>` : ""}</li>`).join("")}</ul>`;
+    B.push(`<section class="blk"><h2>📊 Similar past auctions</h2>${s}<p class="muted-note">Statistics from e-auctions, not a guarantee.</p></section>`);
   }
   $("blocks").innerHTML = B.join("");
   $("sugg").innerHTML = SUGG.map(s => `<button type="button">${esc(s)}</button>`).join("");
@@ -157,20 +157,20 @@ function addQA(q, a) {
 $("af").addEventListener("submit", async e => {
   e.preventDefault();
   const q = $("q").value.trim();
-  if (q.length < 3) return say($("amsg"), "Напишите вопрос.", "err");
-  $("ago").disabled = true; say($("amsg"), "ИИ читает объявление…");
+  if (q.length < 3) return say($("amsg"), "Type your question.", "err");
+  $("ago").disabled = true; say($("amsg"), "The AI is reading the notice…");
   const { data, error } = await sb.functions.invoke("ask", { body: { key: KEY, q, lang: LANG } });
   $("ago").disabled = false;
   let err = error ? (error.context && error.context.status) || 0 : 0;
   if (error) {
-    const m = { 429: "Лимит вопросов на сегодня исчерпан. Попробуйте завтра.",
-      403: "Вопросы доступны при активной подписке или пробном периоде.",
-      503: "ИИ временно недоступен. Попробуйте позже." }[err];
-    return say($("amsg"), m || "Не получилось. Попробуйте ещё раз.", "err");
+    const m = { 429: "Today's question limit is used up. Try again tomorrow.",
+      403: "Questions are available with an active subscription or trial.",
+      503: "The AI is temporarily unavailable. Please try later." }[err];
+    return say($("amsg"), m || "Something went wrong. Please try again.", "err");
   }
-  if (!data.answer) return say($("amsg"), "Текст этого объявления не удалось прочитать автоматически, поэтому ИИ не может ответить. Откройте оригинал приглашения.", "err");
+  if (!data.answer) return say($("amsg"), "This notice's text could not be read automatically, so the AI cannot answer. Open the original invitation.", "err");
   say($("amsg"), ""); addQA(q, data.answer); $("q").value = "";
-  if (data.left != null) $("left").textContent = `Осталось сегодня: ${data.left}`;
+  if (data.left != null) $("left").textContent = `Left today: ${data.left}`;
 });
 start();
 </script>
@@ -181,17 +181,17 @@ start();
     <div class="fcols">
       <div class="fbrand">
         <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
-        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
+        <p class="small">Armenian public tender alerts for suppliers, by industry, every morning.</p>
+        <p class="small indep">GnumnerAI is an independent private service. It is not a government body and is not affiliated with Armenia's Ministry of Finance or the official gnumner.minfin.am website.</p>
       </div>
-      <div><h4>Сервис</h4>
-        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
-        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
-      <div><h4>Полезное</h4>
-        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
-        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
-      <div><h4>Документы</h4>
-        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
+      <div><h4>Product</h4>
+        <a href="features.html">Features</a><a href="pricing.html">Pricing</a>
+        <a href="tools.html">Tools</a><a href="signup.html">Sign up</a></div>
+      <div><h4>Resources</h4>
+        <a href="law-2027.html">New law 2027</a><a href="faq.html">FAQ</a>
+        <a href="about.html">About</a><a href="contact.html">Contact</a></div>
+      <div><h4>Legal</h4>
+        <a href="terms.html">Terms of use</a><a href="terms.html#privacy">Privacy</a></div>
     </div>
     <footer></footer>
   </div>

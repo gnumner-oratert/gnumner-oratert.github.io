@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Цены | GnumnerAI</title>
-<meta name="description" content="Месячный, годовой тариф и тариф для консультантов. Все отрасли и возможности во всех тарифах. 7 дней бесплатно.">
-<meta property="og:title" content="Цены | GnumnerAI">
-<meta property="og:description" content="Месячный, годовой тариф и тариф для консультантов. Все отрасли и возможности во всех тарифах. 7 дней бесплатно.">
+<title>Pricing | GnumnerAI</title>
+<meta name="description" content="Monthly, yearly and consultant plans. All industries and features in every plan. 7 days free.">
+<meta property="og:title" content="Pricing | GnumnerAI">
+<meta property="og:description" content="Monthly, yearly and consultant plans. All industries and features in every plan. 7 days free.">
 
 <link rel="alternate" hreflang="hy" href="../pricing.html"><link rel="alternate" hreflang="ru" href="../ru/pricing.html"><link rel="alternate" hreflang="en" href="../en/pricing.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -19,22 +19,22 @@
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="mast">
     <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Основное меню">
-        <a data-nav="features" href="features.html">Возможности</a>
-        <a data-nav="pricing" aria-current="page" href="pricing.html">Цены</a>
-        <a data-nav="tools" href="tools.html">Инструменты</a>
-        <a data-nav="law" href="law-2027.html">Закон 2027</a>
+      <nav aria-label="Main">
+        <a data-nav="features" href="features.html">Features</a>
+        <a data-nav="pricing" aria-current="page" href="pricing.html">Pricing</a>
+        <a data-nav="tools" href="tools.html">Tools</a>
+        <a data-nav="law" href="law-2027.html">Law 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Язык"><a href="../pricing.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/pricing.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/pricing.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" class="login" href="account.html">Войти</a>
-        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
+        <div class="langs" aria-label="Language"><a href="../pricing.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/pricing.html" hreflang="ru" lang="ru">Рус</a><a href="../en/pricing.html" hreflang="en" lang="en" aria-current="true">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Log in</a>
+        <a class="btn accent sm" href="signup.html">Try free</a>
       </div>
     </div>
   </header>
@@ -42,88 +42,88 @@
 <main id="main">
 <div class="wrap">
   <header class="phead">
-    <h1>Одна цена — все возможности</h1>
-    <p class="lede">Никаких «премиум»-ограничений: число отраслей, Telegram, прошлые цены и напоминания доступны во всех тарифах. Первые <span data-trial>7</span> дней бесплатно.</p>
+    <h1>One price, every feature</h1>
+    <p class="lede">No "premium" limits: unlimited industries, Telegram, past prices and reminders are in every plan. The first <span data-trial>7</span> days are free.</p>
   </header>
 
   <div class="offer" data-launch-box>
-    <b>Стартовое предложение:</b> первые <span data-seats-total>50</span> подписчиков платят меньше все 12 месяцев.
-    <span data-seats-line hidden>Осталось мест: <b data-seats></b></span>
+    <b>Launch offer:</b> the first <span data-seats-total>50</span> subscribers pay less for a full 12 months.
+    <span data-seats-line hidden>Seats left: <b data-seats></b></span>
   </div>
 
   <div class="plans">
-    <div class="plan"><h3>Месячный</h3><div class="price" data-price="month"></div><div class="launch" data-launch-box>Стартовая цена: <b data-launch="month"></b></div><div class="per">в месяц</div>
-      <ul><li>Любое число отраслей</li><li>Почта и Telegram</li><li>Уведомления на армянском, русском или английском</li><li>Прошлые цены, напоминания, чёрный список</li></ul>
-      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=month">Выбрать</a></p></div>
-    <div class="plan best"><h3>Годовой <span class="save" id="save"></span></h3><div class="price" data-price="year"></div><div class="launch" data-launch-box>Стартовая цена: <b data-launch="year"></b></div><div class="per">в год, одним платежом</div>
-      <ul><li>Всё, что в месячном</li><li>Один счёт в год</li><li>Дешевле 9 месяцев</li></ul>
-      <p style="margin-top:18px"><a class="btn accent" href="signup.html?plan=year">Выбрать</a></p></div>
-    <div class="plan"><h3>Консультант</h3><div class="price" data-price="consult"></div><div class="launch" data-launch-box>Стартовая цена: <b data-launch="consult"></b></div><div class="per">в месяц</div>
-      <ul><li>До <span data-clients>15</span> компаний-клиентов</li><li>У каждого свои отрасли</li><li>Одно уведомление, сгруппированное по клиентам</li><li>Уведомление клиенту от вашего имени</li><li>Ежемесячный отчёт по клиентам</li></ul>
-      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=consult">Выбрать</a></p></div>
+    <div class="plan"><h3>Monthly</h3><div class="price" data-price="month"></div><div class="launch" data-launch-box>Launch price: <b data-launch="month"></b></div><div class="per">per month</div>
+      <ul><li>Any number of industries</li><li>E-mail and Telegram</li><li>Alerts in Armenian, Russian or English</li><li>Past prices, reminders, blacklist</li></ul>
+      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=month">Choose</a></p></div>
+    <div class="plan best"><h3>Yearly <span class="save" id="save"></span></h3><div class="price" data-price="year"></div><div class="launch" data-launch-box>Launch price: <b data-launch="year"></b></div><div class="per">per year, one payment</div>
+      <ul><li>Everything in Monthly</li><li>One invoice a year</li><li>Less than 9 months' price</li></ul>
+      <p style="margin-top:18px"><a class="btn accent" href="signup.html?plan=year">Choose</a></p></div>
+    <div class="plan"><h3>Consultant</h3><div class="price" data-price="consult"></div><div class="launch" data-launch-box>Launch price: <b data-launch="consult"></b></div><div class="per">per month</div>
+      <ul><li>Up to <span data-clients>15</span> client companies</li><li>Each with its own industries</li><li>One alert grouped by client</li><li>Alerts sent to clients in your name</li><li>Monthly report per client</li></ul>
+      <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=consult">Choose</a></p></div>
   </div>
 
   <section aria-labelledby="watch-h" id="monitoring">
-    <h2 id="watch-h">Мониторинг — для журналистов, НКО и юристов</h2>
-    <p class="lede" style="max-width:760px">Объявления всех отраслей, в ТЗ которых автоматическая проверка нашла возможно ограничивающее требование (конкретная марка без «или эквивалент», слишком узкие условия и т. п.), с объяснением причины. Каждое утро — на почту и в Telegram, по воскресеньям — итоги недели, а в личном кабинете — страница мониторинга (все пометки с фильтрами и поиском) и проверка по чёрному списку.</p>
+    <h2 id="watch-h">Monitoring for journalists, NGOs and lawyers</h2>
+    <p class="lede" style="max-width:760px">Notices from every industry whose specification the automatic check found possibly restrictive (a brand with no "or equivalent", overly narrow conditions and so on), with the reason. Every morning by e-mail and Telegram, a weekly recap on Sundays, and in your account a Monitoring page (every flag, with filters and search) and a blacklist check.</p>
     <div class="offer" data-launch-box data-w>
-      <b>Стартовое предложение:</b> первые 50 подписчиков «Мониторинга» платят меньше все 12 месяцев.
-      <span data-seats-line data-w hidden>Осталось мест: <b data-seats data-w></b></span>
+      <b>Launch offer:</b> the first 50 Monitoring subscribers pay less for a full 12 months.
+      <span data-seats-line data-w hidden>Seats left: <b data-seats data-w></b></span>
     </div>
     <div class="plans">
-      <div class="plan"><h3>Частное лицо</h3><div class="price" data-price="watch"></div><div class="launch" data-launch-box data-w>Стартовая цена: <b data-launch="watch"></b></div><div class="per">в месяц</div>
-        <ul><li>Журналист, юрист, эксперт</li><li>Один адрес почты и Telegram</li><li>Ежедневные уведомления и итоги недели</li><li>Страница мониторинга с фильтрами и поиском</li><li>Проверка по чёрному списку по ИНН или названию</li></ul>
-        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch">Выбрать</a></p></div>
-      <div class="plan"><h3>Организация</h3><div class="price" data-price="watch_org"></div><div class="launch" data-launch-box data-w>Стартовая цена: <b data-launch="watch_org"></b></div><div class="per">в месяц</div>
-        <ul><li>Редакция, НКО, юридическая фирма</li><li>До 6 адресов почты (ваш и ещё 5)</li><li>Ежедневные уведомления и итоги недели</li><li>Страница мониторинга и проверка по чёрному списку</li><li>Официальный счёт</li></ul>
-        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch_org">Выбрать</a></p></div>
+      <div class="plan"><h3>Individual</h3><div class="price" data-price="watch"></div><div class="launch" data-launch-box data-w>Launch price: <b data-launch="watch"></b></div><div class="per">per month</div>
+        <ul><li>Journalist, lawyer, expert</li><li>One e-mail address and Telegram</li><li>Daily alerts and a weekly recap</li><li>Monitoring page with filters and search</li><li>Blacklist check by tax ID or name</li></ul>
+        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch">Choose</a></p></div>
+      <div class="plan"><h3>Organisation</h3><div class="price" data-price="watch_org"></div><div class="launch" data-launch-box data-w>Launch price: <b data-launch="watch_org"></b></div><div class="per">per month</div>
+        <ul><li>Newsroom, NGO, law firm</li><li>Up to 6 e-mail addresses (yours and 5 more)</li><li>Daily alerts and a weekly recap</li><li>Monitoring page and blacklist check</li><li>An official invoice</li></ul>
+        <p style="margin-top:18px"><a class="btn alt" href="signup.html?plan=watch_org">Choose</a></p></div>
     </div>
-    <p class="small muted" style="max-width:760px;margin-top:18px">«Мониторинг» не включает фильтр по отраслям, прошлые цены, напоминания и письма заказчику — они есть в тарифах для поставщиков. Пометка — автоматическая (ИИ) оценка, а не юридическое заключение или факт нарушения; перед публикацией сверьтесь с оригиналом приглашения.</p>
+    <p class="small muted" style="max-width:760px;margin-top:18px">Monitoring does not include industry filters, past prices, reminders or letters to the buyer; those are in the supplier plans. A flag is an automatic (AI) assessment, not a legal opinion or a finding of a violation; check the original invitation before publishing.</p>
   </section>
 
   <section aria-labelledby="cmp-h">
-    <h2 id="cmp-h">Что входит в тарифы для поставщиков</h2>
+    <h2 id="cmp-h">What the supplier plans include</h2>
     <div class="tablewrap"><table class="cmp">
-      <thead><tr><th></th><th>Месячный</th><th>Годовой</th><th>Консультант</th></tr></thead>
+      <thead><tr><th></th><th>Monthly</th><th>Yearly</th><th>Consultant</th></tr></thead>
       <tbody>
-        <tr><th>Запросы котировок, конкурсы, аукционы</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Все 19 отраслей</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Почта и Telegram</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Выбор языка уведомлений</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Пометка дискриминационных ТЗ и письма</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Прошлые цены победителей</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Воскресные итоги недели</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Напоминания и календарь</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Ожидаемые закупки</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Чёрный список и сигналы по партнёрам</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-        <tr><th>Несколько компаний-клиентов</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
-        <tr><th>Уведомления напрямую клиентам</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
-        <tr><th>Ежемесячный отчёт по клиентам</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+        <tr><th>RFQs, tenders, auctions</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>All 19 industries</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>E-mail and Telegram</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Choice of alert language</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Biased-spec flags and letters</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Past winning prices</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Sunday weekly recap</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Reminders and calendar</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Upcoming purchases</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Blacklist and partner alerts</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><th>Several client companies</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+        <tr><th>Alerts sent directly to clients</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
+        <tr><th>Monthly report per client</th><td class="n">—</td><td class="n">—</td><td class="y">✓</td></tr>
       </tbody>
     </table></div>
   </section>
 
   <section aria-labelledby="pay-h" style="padding-top:0">
-    <h2 id="pay-h">Как проходит оплата</h2>
+    <h2 id="pay-h">How payment works</h2>
     <ol class="steps">
-      <li><h3>Пробный период</h3><p class="muted"><span data-trial>7</span> дней без карты и обязательств. Один раз на компанию.</p></li>
-      <li><h3>Счёт</h3><p class="muted">В личном кабинете — реквизиты для оплаты банковским переводом.</p></li>
-      <li><h3>Активация</h3><p class="muted">Активируем подписку в течение одного рабочего дня.</p></li>
+      <li><h3>Trial</h3><p class="muted"><span data-trial>7</span> days, no card, no commitment. Once per company.</p></li>
+      <li><h3>Invoice</h3><p class="muted">Your account shows the bank details; you pay by bank transfer.</p></li>
+      <li><h3>Activation</h3><p class="muted">We activate the subscription within one working day.</p></li>
     </ol>
-    <p class="small muted" style="margin-top:20px">Для организаций выставляем официальный счёт.</p>
+    <p class="small muted" style="margin-top:20px">Organisations receive an official invoice.</p>
   </section>
 </div>
 
 <div class="cta-band">
   <section class="wrap">
-    <h2>Остались вопросы?</h2>
-    <p class="lede">Посмотрите частые вопросы или напишите нам.</p>
-    <p><a class="btn" href="faq.html">Вопросы и ответы</a> <a class="btn alt" href="contact.html">Контакты</a></p>
+    <h2>Questions?</h2>
+    <p class="lede">Read the FAQ or write to us.</p>
+    <p><a class="btn" href="faq.html">FAQ</a> <a class="btn alt" href="contact.html">Contact</a></p>
   </section>
 </div>
 <script>
 const saved = APP.PRICES.month * 12 - APP.PRICES.year;
-if (saved > 0) document.getElementById("save").textContent = "экономия " + amd(saved);
+if (saved > 0) document.getElementById("save").textContent = "save " + amd(saved);
 </script>
 
 </main>
@@ -132,17 +132,17 @@ if (saved > 0) document.getElementById("save").textContent = "экономия "
     <div class="fcols">
       <div class="fbrand">
         <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
-        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
+        <p class="small">Armenian public tender alerts for suppliers, by industry, every morning.</p>
+        <p class="small indep">GnumnerAI is an independent private service. It is not a government body and is not affiliated with Armenia's Ministry of Finance or the official gnumner.minfin.am website.</p>
       </div>
-      <div><h4>Сервис</h4>
-        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
-        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
-      <div><h4>Полезное</h4>
-        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
-        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
-      <div><h4>Документы</h4>
-        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
+      <div><h4>Product</h4>
+        <a href="features.html">Features</a><a href="pricing.html">Pricing</a>
+        <a href="tools.html">Tools</a><a href="signup.html">Sign up</a></div>
+      <div><h4>Resources</h4>
+        <a href="law-2027.html">New law 2027</a><a href="faq.html">FAQ</a>
+        <a href="about.html">About</a><a href="contact.html">Contact</a></div>
+      <div><h4>Legal</h4>
+        <a href="terms.html">Terms of use</a><a href="terms.html#privacy">Privacy</a></div>
     </div>
     <footer></footer>
   </div>
