@@ -149,8 +149,8 @@ T = {
  "w_dis": {"hy": "Նշումը ավտոմատ (AI) գնահատական է, ոչ թե իրավական եզրակացություն կամ խախտման փաստ։ Հրապարակելուց կամ բողոքարկելուց առաջ ստուգեք հրավերի բնօրինակը։",
            "ru": "Пометка — автоматическая (ИИ) оценка, а не юридическое заключение или факт нарушения. Перед публикацией или обжалованием сверьтесь с оригиналом приглашения.",
            "en": "The flag is an automatic (AI) assessment, not a legal opinion or a finding of a violation. Check the original invitation before publishing or appealing."},
- "w_arch": {"hy": "Ամբողջ արխիվը՝ <a href=\"{acc}#flagged\">Իմ էջում</a>։", "ru": "Весь архив — в <a href=\"{acc}#flagged\">личном кабинете</a>.",
-            "en": "The full archive is in <a href=\"{acc}#flagged\">your account</a>."},
+ "w_arch": {"hy": "Ամբողջ արխիվը՝ <a href=\"{mon}\">Մոնիտորինգի էջում</a>։", "ru": "Весь архив — на <a href=\"{mon}\">странице мониторинга</a>.",
+            "en": "The full archive is on <a href=\"{mon}\">the Monitoring page</a>."},
  # Sunday recap
  "wk_subject": {"hy": "Շաբաթվա ամփոփում՝ {a} – {b}", "ru": "Итоги недели: {a} – {b}", "en": "Weekly recap: {a} – {b}"},
  "wk_h1": {"hy": "Շաբաթվա ամփոփում՝ {a} – {b}", "ru": "Итоги недели: {a} – {b}", "en": "Weekly recap: {a} – {b}"},
@@ -442,7 +442,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     dis = tr("dis_ai", lang) if ai_used else tr("dis", lang)
     orig = tr("orig", lang)
     if watch:
-        dis = tr("w_dis", lang) + " " + tr("w_arch", lang, acc=acc)
+        dis = tr("w_dis", lang) + " " + tr("w_arch", lang, mon=f"{site(lang)}/monitor.html")
     flagged = sum(1 for g in groups for t in g[1] if t.get("v") == "risk")
     sub = e(s.get('company')) + (f' · <span style="color:{RED};font-weight:700">{tr("n_flag", lang, n=flagged)}</span>' if flagged and not watch else "")
     foot = ((e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
