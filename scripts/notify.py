@@ -40,7 +40,9 @@ WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday
 WATCH = ("watch", "watch_org")                                         # Monitoring plans: flagged notices only, all industries
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
-INK, MUTE, RULE, BG = "#14213d", "#4a5672", "#d5dce6", "#f2f5f8"
+INK, MUTE, RULE, BG = "#1d1b2e", "#5b5870", "#e4e1f0", "#f3f2f8"
+VIOLET, SOFT, RED, AMBER = "#4b3aa8", "#efedf9", "#c8321e", "#9a6a00"
+LOGO = SITE + "/logo-128.png"
 LANGS = ("hy", "ru", "en")
 PATH = {"hy": "", "ru": "/ru", "en": "/en"}      # landing language folders
 
@@ -66,6 +68,9 @@ CAT = {   # category names for ru/en (hy comes from categories.NAMES)
            "agro": "Agriculture and landscaping", "other": "Other (unclassified)"},
 }
 T = {
+ "price": {"hy": "Նախահաշվային գին՝", "ru": "Сметная стоимость:", "en": "Estimated price:"},
+ "regards": {"hy": "Հարգանքով՝\n{b} թիմ 🩷", "ru": "С уважением,\nкоманда {b} 🩷", "en": "Kind regards,\nThe {b} team 🩷"},
+ "n_flag": {"hy": "խտրական նշումով՝ {n}", "ru": "с пометкой о дискриминации: {n}", "en": "flagged: {n}"},
  "kind": {"hy": KIND,
           "ru": {"gnanshum": "Запрос котировок", "bac": "Открытый конкурс", "achurd": "Эл. аукцион"},
           "en": {"gnanshum": "Request for quotations", "bac": "Open tender", "achurd": "E-auction"}},
@@ -186,8 +191,36 @@ def fmt_on(d, lang="hy"):
     if lang == "hy": return f"{MON['hy'][d.month - 1]} {d.day}-ին"
     return f"{d.day} {MON[lang][d.month - 1]}" if lang == "ru" else f"{MON['en'][d.month - 1]} {d.day}"
 def hy_date(d): return fmt_day(d, "hy")
-def e(s): return html.escape(str(s or ""))
-def amd(n, lang="hy"): return (f"{int(n):,} " + {"hy": "դր.", "ru": "драм", "en": "AMD"}[lang]) if n else "—"
+CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+def e(s): return html.escape(CTRL.sub("", str(s or "")))
+
+
+def regards_html(lang):
+    a, b = tr("regards", lang, b=BRAND).split("\n", 1)
+    return f'<p style="margin:28px 0 0;font-size:15px;line-height:1.6;color:{INK}">{e(a)}<br><b>{e(b)}</b></p>'
+
+
+def regards_text(lang): return tr("regards", lang, b=BRAND)
+
+
+def shell(lang, h1, sub, inner, foot):
+    """Common e-mail frame: logo header, white sheet, sign-off, muted footer."""
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>a{{color:#4b3aa8}}</style></head>
+<body style="margin:0;padding:0;background:{BG}">
+<div style="max-width:640px;margin:0 auto;padding:24px 12px;font-family:'Noto Sans Armenian','Noto Sans',Arial,Helvetica,sans-serif;color:{INK};line-height:1.5">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 14px"><tr>
+<td style="vertical-align:middle;width:44px"><img src="{LOGO}" width="36" height="36" alt="{e(BRAND)}" style="display:block;border:0;border-radius:9px"></td>
+<td style="vertical-align:middle;font-size:20px;font-weight:800;letter-spacing:-.2px">{e(BRAND[:-2] if BRAND.endswith("AI") else BRAND)}<span style="color:{VIOLET}">{"AI" if BRAND.endswith("AI") else ""}</span></td>
+</tr></table>
+<div style="background:#ffffff;border:1px solid {RULE};border-radius:14px;padding:26px 22px">
+<h1 style="font-size:22px;line-height:1.3;margin:0 0 6px;color:{INK}">{h1}</h1>
+{f'<p style="margin:0 0 4px;color:{MUTE};font-size:14px">{sub}</p>' if sub else ''}
+{inner}
+{regards_html(lang)}
+</div>
+<div style="padding:16px 8px 0;font-size:12px;line-height:1.6;color:{MUTE}">{foot}</div>
+</div></body></html>"""
+def amd(n, lang="hy"): return (f"{int(n):,} " + {"hy": "դրամ", "ru": "драм", "en": "AMD"}[lang]) if n else "—"
 def summary(t, lang):
     """AI summary in the subscriber's language if classify produced one."""
     return t.get(f"sum_{lang}") or (t.get("sum") if lang == "hy" else "") or ""
@@ -339,18 +372,30 @@ def notice_html(t, cats_shown, prices, lang="hy", who=None, watch=False):
     links = [f'<a href="{e(t.get("url"))}" style="color:{INK}">{tr("inv", lang)}</a>']
     if cal_link(t, lang): links.append(f'<a href="{e(cal_link(t, lang))}" style="color:{INK}">{tr("cal", lang)}</a>')
     if not watch: links.append(f'<a href="{e(track_link(t, lang))}" style="color:{INK}">{tr("track", lang)}</a>')
-    return f"""<tr><td style="padding:14px 0;border-bottom:1px solid {RULE}">
-<div style="font-size:12px;color:{MUTE}">{e(tr('kind', lang).get(t.get('kind'), ''))} · {e(t.get('code'))} · {e(cats_shown)}</div>
-<div style="font-size:16px;font-weight:700;margin:3px 0"><a href="{e(t.get('url'))}" style="color:{INK}">{e(t.get('subj'))}</a></div>
-{f'<div style="font-size:14px;font-style:italic">{e(t[f"subj_{lang}"])}</div>' if lang != "hy" and t.get(f"subj_{lang}") else ""}
-<div style="font-size:14px">{e(t.get('cust'))}</div>
-<div style="font-size:13px;color:{MUTE}">{tr('dl', lang)} <b style="color:{INK}">{e(t.get('dl') or '—')}</b>{(' · ' + e(', '.join(t.get('items') or []))) if t.get('items') else ''}</div>
-{ai}{pp}{badge}
-<div style="margin-top:6px;font-size:13px">{' · '.join(links)}</div></td></tr>"""
+    edge = RED if t.get("v") == "risk" else AMBER if t.get("v") == "warn" else VIOLET
+    btn = (f'<a href="{e(t.get("url"))}" style="display:inline-block;background:{VIOLET};color:#ffffff;text-decoration:none;font-weight:700;'
+           f'font-size:13px;padding:8px 14px;border-radius:8px;margin:0 6px 6px 0">{tr("inv", lang)}</a>')
+    more = "".join(f'<a href="{e(h)}" style="display:inline-block;color:{VIOLET};text-decoration:none;font-weight:600;font-size:13px;'
+                   f'padding:7px 12px;border:1px solid {RULE};border-radius:8px;margin:0 6px 6px 0">{lbl}</a>'
+                   for h, lbl in ([(cal_link(t, lang), tr("cal", lang))] if cal_link(t, lang) else []) + ([] if watch else [(track_link(t, lang), tr("track", lang))]))
+    alt = f'<div style="font-size:14px;font-style:italic;color:{MUTE};margin-top:2px">{e(t[f"subj_{lang}"])}</div>' if lang != "hy" and t.get(f"subj_{lang}") else ""
+    items = f'<div style="font-size:13px;color:{MUTE};margin-top:4px">{e(", ".join(t.get("items") or []))}</div>' if t.get("items") else ""
+    return f"""<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;border:1px solid {RULE};border-left:4px solid {edge};border-radius:10px">
+<tr><td style="padding:16px 18px">
+<div style="font-size:12px;color:{MUTE}"><span style="display:inline-block;background:{SOFT};color:{VIOLET};font-weight:700;border-radius:99px;padding:2px 9px;margin-right:6px">{e(tr('kind', lang).get(t.get('kind'), ''))}</span>{e(t.get('code'))}</div>
+<div style="font-size:17px;font-weight:700;line-height:1.35;margin:8px 0 2px"><a href="{e(t.get('url'))}" style="color:{INK};text-decoration:none">{e(t.get('subj'))}</a></div>
+{alt}
+<div style="font-size:14px;color:{MUTE};margin-top:4px">{e(t.get('cust'))}</div>
+<div style="font-size:14px;margin-top:10px;padding:8px 12px;background:{BG};border-radius:8px">⏰ {tr('dl', lang)} <b>{e(t.get('dl') or '—')}</b>{f'<br>💰 {tr("price", lang)} <b>{amd(t["price"], lang)}</b>' if t.get("price") else ''}</div>
+{items}{ai}{pp}{badge}
+{f'<div style="font-size:12px;color:{MUTE};margin-top:8px">{e(cats_shown)}</div>' if cats_shown else ''}
+<div style="margin-top:12px">{btn}{more}</div>
+</td></tr></table></td></tr>"""
 
 
 def section(title, inner):
-    return f'<h2 style="font-size:17px;margin:26px 0 6px;color:{INK}">{e(title)}</h2>{inner}'
+    return (f'<h2 style="font-size:16px;margin:26px 0 12px;padding-left:10px;border-left:4px solid {VIOLET};color:{INK}">{e(title)}</h2>{inner}')
 
 
 def render(s, state, groups, reminders, alerts, soon, copy_by=None):
@@ -391,22 +436,18 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     remind = ""
     if left <= 3 and not copy_by:
         what = tr("trial_ends", lang) if state == "trial" else tr("sub_ends", lang)
-        remind = (f'<p style="margin:0 0 18px;padding:12px 14px;border:1px solid #c8321e;border-radius:8px">'
+        remind = (f'<p style="margin:16px 0 0;padding:12px 14px;background:#fdf0ee;border:1px solid {RED};border-radius:10px">'
                   + tr("ends", lang, what=what, d=fmt_on(end, lang), acc=acc) + '</p>')
     ai_used = any(summary(t, lang) for g in groups for t in g[1])
     dis = tr("dis_ai", lang) if ai_used else tr("dis", lang)
     orig = tr("orig", lang)
     if watch:
         dis = tr("w_dis", lang) + " " + tr("w_arch", lang, acc=acc)
-    body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
-<div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
-<div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
-<h1 style="font-size:22px;margin:0 0 6px">{tr('h1', lang, d=fmt_day(DAY, lang), n=n)}</h1>
-<p style="margin:0 0 6px;color:{MUTE}">{e(s.get('company'))}</p>
-{remind}{''.join(parts)}
-<p style="font-size:13px;color:{MUTE};margin-top:22px">{e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)}</p>
-<p style="font-size:12px;color:{MUTE}">{tr('src', lang, dis=dis)}{(' ' + orig) if orig else ''}</p>
-</div></body></html>"""
+    flagged = sum(1 for g in groups for t in g[1] if t.get("v") == "risk")
+    sub = e(s.get('company')) + (f' · <span style="color:{RED};font-weight:700">{tr("n_flag", lang, n=flagged)}</span>' if flagged and not watch else "")
+    foot = ((e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
+            + "<br>" + tr('src', lang, dis=dis) + ((' ' + orig) if orig else ''))
+    body = shell(lang, tr('h1', lang, d=fmt_day(DAY, lang), n=n), sub, remind + ''.join(parts), foot)
     text = [subject, ""]
     for r in reminders: text.append(f"{tr('tomorrow', lang)}: {r['subj']} — {r['dl']} {r['url']}")
     for a in alerts: text.append(f"{tr('bl_short', lang)}: " + a)
@@ -416,6 +457,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
             text += [f"- {t.get('subj')} — {t.get('cust')}",
                      f"  {tr('kind', lang).get(t.get('kind'), '')} {t.get('code')}, {tr('dl', lang)} {t.get('dl') or '—'}",
                      *([f"  {summary(t, lang)}"] if summary(t, lang) else []), f"  {t.get('url')}", ""]
+    text += ["", regards_text(lang)]
     text += ["", tr('copy_foot', lang, c=copy_by, b=BRAND)] if copy_by else ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]
     return subject, body, "\n".join(text), unsub
 
@@ -426,27 +468,42 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False):
         blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
     if alerts:
         blocks.append(f"<b>{tr('bl_short', lang)}</b>\n" + "\n".join("• " + e(a) for a in alerts))
+    i = 0
     for label, items, *_ in groups:
         for t in items:
+            i += 1
             flag = "🔴 " if t.get("v") == "risk" else ("🟡 " if t.get("v") == "warn" else "")
-            line = (f'{flag}<a href="{e(t.get("url"))}">{e(t.get("subj"))}</a>\n{e(t.get("cust"))}\n'
-                    f'{tr("dl", lang)} <b>{e(t.get("dl") or "—")}</b>' + (f"\n<i>{e(label)}</i>" if label else ""))
-            if watch and t.get("v") in ("risk", "warn"):
-                line += f"\n<i>{tr('w_' + t['v'], lang)}:</i> {e(t.get(f'note_{lang}') or t.get('note'))}"
-            if summary(t, lang): line += f"\n{e(summary(t, lang))}"
-            vd = verdict(t, lang)
-            if lang != "hy" and t.get(f"subj_{lang}"): line = line.replace("</a>\n", f"</a>\n<i>{e(t[f'subj_{lang}'])}</i>\n", 1)
-            if vd and t.get("note"): line += f"\n{vd[0]}: {e(t.get(f'note_{lang}') or t['note'])}"
-            line += f'\n<a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
+            line = f'{flag}<b>{i}. <a href="{e(t.get("url"))}">{e(t.get("subj"))}</a></b>'
+            if lang != "hy" and t.get(f"subj_{lang}"): line += f"\n<i>{e(t[f'subj_{lang}'])}</i>"
+            line += (f"\n🏛 {e(t.get('cust'))}"
+                     f"\n⏰ {tr('dl', lang)} <b>{e(t.get('dl') or '—')}</b>"
+                     + (f"\n💰 {tr('price', lang)} <b>{amd(t['price'], lang)}</b>" if t.get("price") else "")
+                     + f"\n📄 {e(tr('kind', lang).get(t.get('kind'), ''))} · {e(t.get('code'))}")
+            if label: line += f"\n👤 <i>{e(label)}</i>"
+            if summary(t, lang): line += f"\n\n{e(summary(t, lang))}"
+            vd = verdict(t, lang, watch)
+            if vd and t.get("note"): line += f"\n\n⚠️ <b>{vd[0]}:</b> {e(t.get(f'note_{lang}') or t['note'])}"
+            if not watch: line += f'\n\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
             blocks.append(line)
     if soon:
         blocks.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
-    head = f"<b>{e(BRAND)}</b> · {fmt_day(DAY, lang)}\n\n"
+    n = sum(len(g[1]) for g in groups)
+    head = f"<b>{e(BRAND)}</b> · {fmt_day(DAY, lang)}\n📬 {tr('n_new', lang, n=n)}" + SEP
+    return pack_tg(head, blocks, "\n\n" + e(regards_text(lang)))
+
+
+SEP = "\n\n━━━━━━━━━━━━\n\n"
+
+
+def pack_tg(head, blocks, tail, sep=SEP):
+    """Split blocks into Telegram messages (limit 4096) with a visible divider between notices."""
     msgs, cur = [], head
     for b in blocks:
-        if len(cur) + len(b) + 2 > 3900: msgs.append(cur); cur = ""
-        cur += b + "\n\n"
-    if cur.strip(): msgs.append(cur)
+        add = b if cur in ("", head) or cur.endswith(SEP) else sep + b
+        if len(cur) + len(add) > 3800: msgs.append(cur); cur = b
+        else: cur += add
+    if len(cur) + len(tail) > 4000: msgs.append(cur); cur = ""
+    msgs.append(cur + tail)
     return msgs
 
 
@@ -495,7 +552,7 @@ def weekly(s, groups, start, end):
             for t in shown:
                 vd = verdict(t, lang, watch)
                 flag = f' <span style="color:{vd[1]};font-size:12px;font-weight:700">● {e(vd[0])}</span>' if vd else ""
-                rows += (f'<tr><td style="padding:8px 0;border-bottom:1px solid {RULE}"><a href="{e(t.get("url"))}" style="color:{INK};font-weight:700">{e(t.get("subj"))}</a>{flag}'
+                rows += (f'<tr><td style="padding:12px 0;border-bottom:1px solid {RULE}"><a href="{e(t.get("url"))}" style="color:{INK};font-weight:700;text-decoration:none">{e(t.get("subj"))}</a>{flag}'
                          f'<div style="font-size:13px;color:{MUTE}">{e(t.get("cust"))} · {e(tr("kind", lang).get(t.get("kind"), ""))} · {tr("dl", lang)} <b style="color:{INK}">{e(t.get("dl") or "—")}</b></div></td></tr>')
                 text.append(f"- {t.get('subj')} — {t.get('cust')}, {tr('dl', lang)} {t.get('dl') or '—'} {t.get('url')}")
                 tg.append(("🔴 " if t.get("v") == "risk" else "🟡 " if t.get("v") == "warn" else "• ") +
@@ -505,23 +562,16 @@ def weekly(s, groups, start, end):
             parts.append(section(title, f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>{more}'))
     subject = tr("wk_subject", lang, a=a, b=b) + (f" · {n}" if n else "")
     foot = tr("wk_off", lang, acc=acc) + " " + (tr("w_dis", lang) if watch else tr("dis", lang))
-    body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
-<div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
-<div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
-<h1 style="font-size:22px;margin:0 0 6px">{e(tr('wk_h1', lang, a=a, b=b))}</h1>
-<p style="margin:0 0 6px;color:{MUTE}">{e(s.get('company'))}</p>
-{''.join(parts)}
-<p style="font-size:13px;color:{MUTE};margin-top:22px">{foot}</p>
-<p style="font-size:12px;color:{MUTE}">{tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)}</p>
-</div></body></html>"""
+    body = shell(lang, e(tr('wk_h1', lang, a=a, b=b)), e(s.get('company')), ''.join(parts),
+                 foot + "<br>" + tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
     head = f"<b>{e(BRAND)} · {tr('wk_tg', lang)}</b>\n{a} – {b}\n\n"
     if not n: tg = [re.sub("<[^>]+>", "", tr("wk_none_w" if watch else "wk_none", lang))]
     msgs, cur = [], head
     for x in tg:
-        if len(cur) + len(x) + 1 > 3900: msgs.append(cur); cur = ""
+        if len(cur) + len(x) + 1 > 3800: msgs.append(cur); cur = ""
         cur += x + "\n"
-    msgs.append(cur)
-    return subject, body, "\n".join([subject, ""] + text + ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]), msgs
+    msgs.append(cur + "\n" + e(regards_text(lang)))
+    return subject, body, "\n".join([subject, ""] + text + ["", regards_text(lang), "", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]), msgs
 
 
 def month_notices():
@@ -555,12 +605,8 @@ def report(s, profiles, notices, month, copy_by=None):
     cols = tr("rep_cols", lang)
     head = "".join(f'<th style="text-align:left;padding:8px;font-size:12px;color:{MUTE}">{c}</th>' for c in cols)
     foot = e(tr("copy_foot", lang, c=copy_by, b=BRAND)) if copy_by else tr("rep_note", lang)
-    body = f"""<!doctype html><html lang="{lang}"><body style="margin:0;background:{BG}">
-<div style="max-width:660px;margin:0 auto;padding:24px 18px;font-family:'Noto Sans Armenian','Noto Sans',Arial,sans-serif;color:{INK};line-height:1.5">
-<div style="border-bottom:3px solid {INK};padding-bottom:8px;margin-bottom:18px;font-weight:800;font-size:20px">{e(BRAND)}</div>
-<h1 style="font-size:22px;margin:0 0 14px">{e(tr('rep_h1', lang, m=m))}</h1>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff;border:1px solid {RULE}"><tr>{head}</tr>{''.join(rows)}</table>
-<p style="font-size:12px;color:{MUTE};margin-top:16px">{foot}</p></div></body></html>"""
+    body = shell(lang, e(tr('rep_h1', lang, m=m)), "",
+                 f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;border:1px solid {RULE};border-radius:10px"><tr>{head}</tr>{"".join(rows)}</table>', foot)
     return tr("rep_subject", lang, m=m), body, "\n".join(text)
 
 

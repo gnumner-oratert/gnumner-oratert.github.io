@@ -72,7 +72,7 @@ WINDOWS LINUX ANDROID IOS MACOS RYZEN INTEL CORE CELERON PENTIUM XEON ATHLON""".
 def brandish(w):
     u = w.upper().strip(".-")
     if u in NOT_BRAND or u in EN or len(u) < 3: return False
-    if re.search(r"\d.*-|-\d|^[IVX]+-|\.(rar|zip|docx?|xlsx?)$|-$", w, re.I): return False
+    if re.search(r"\d.*-|-\d|^[IVX]+-|\.(rar|zip|docx?|xlsx?|aspx?|php|html?|pdf)$|-$", w, re.I): return False
     return True
 
 def rule_verdict(r):
@@ -164,6 +164,7 @@ def main():
         out.append(dict(k=counters[kind], cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or "—", cust=cust or "—", subj=subj,
                         appr=appr_date(r.get("appr")), items=items[:3], v=v, note=note, pub=r.get("pub", ""),
                         dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
+                        **({"price": r["price"], "price_src": r.get("price_src", "")} if r.get("price") else {}),
                         **{f"{k}_{L}": v2 for L, d in ai_tr.items() for k, v2 in d.items() if v2}))
     data = json.load(open(DATA)) if os.path.exists(DATA) else {"days": []}
     old = next((d for d in data["days"] if d["date"] == DAY), None)
