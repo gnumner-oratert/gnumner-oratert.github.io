@@ -113,7 +113,11 @@ ok = nothing found; brands only as examples or with «կամ համարժեք»/
 na = no specification text available.
 """.replace("__CATS__", ", ".join(f"{c[0]}={c[1]}" for c in CATEGORIES))
 
+AI_DOWN = ""   # set when the API refuses for billing/auth reasons: stop calling it and tell the admin
+
 def claude_verdict(r):
+    global AI_DOWN
+    if AI_DOWN: return None
     body = dict(kind=r.get("kind"), title=r.get("title"), customer=r.get("cust"), subject=r.get("subj"),
                 brand_contexts=r.get("brand_ctx", [])[:8], keyword_counts=r.get("kw"), spec_excerpt=(r.get("spec") or "")[:7000])
     for i in range(3):
@@ -122,6 +126,8 @@ def claude_verdict(r):
                 "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                 json=dict(model=MODEL, max_tokens=2000, system=PROMPT,
                           messages=[{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]))
+            if res.status_code in (400, 401, 403) and re.search(r"credit balance|billing|invalid x-api-key|authentication|permission", res.text, re.I):
+                AI_DOWN = f"{res.status_code}: {res.text[:200]}"; print("claude unavailable:", AI_DOWN, file=sys.stderr); return None
             res.raise_for_status()
             txt = res.json()["content"][0]["text"]
             j = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
@@ -129,6 +135,30 @@ def claude_verdict(r):
         except Exception as e:
             print("claude error:", str(e)[:150], file=sys.stderr); time.sleep(5 * (i + 1))
     return None
+
+def alert_admin(err):
+    """Tell the admins (e-mail + Telegram) that AI checks stopped, e.g. the API credit balance ran out."""
+    sb, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    brevo, tg, frm = os.environ.get("BREVO_API_KEY", ""), os.environ.get("TELEGRAM_BOT_TOKEN", ""), os.environ.get("MAIL_FROM", "")
+    if not (sb and key): print("alert_admin: no Supabase secrets"); return
+    credit = re.search(r"credit balance|billing", err, re.I)
+    msg = ("⚠️ GnumnerAI: AI ստուգումը դադարեց, որովհետև Anthropic-ի հաշվի բալանսը սպառվել է։ Ծանուցումները շարունակում են գնալ առանց AI-ի։ "
+           "Լիցքավորեք՝ https://platform.claude.com/settings/billing" if credit else
+           "⚠️ GnumnerAI: AI ստուգումը չաշխատեց (բանալու կամ հասանելիության խնդիր)։ Ծանուցումները շարունակում են գնալ առանց AI-ի։ Սխալը՝ " + err[:160])
+    try:
+        H = {"apikey": key, "Authorization": f"Bearer {key}"}
+        ids = [a["user_id"] for a in requests.get(f"{sb}/rest/v1/admins?select=user_id", headers=H, timeout=30).json()]
+        rec = requests.get(f"{sb}/rest/v1/subscribers?select=email,telegram_chat_id&id=in.({','.join(ids)})", headers=H, timeout=30).json() if ids else []
+        m = re.match(r"\s*(.*?)\s*<([^>]+)>", frm)
+        for r in rec:
+            if brevo and r.get("email") and m:
+                requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": brevo, "accept": "application/json"},
+                              json={"sender": {"name": m.group(1) or "GnumnerAI", "email": m.group(2)}, "to": [{"email": r["email"]}],
+                                    "subject": "⚠️ GnumnerAI: AI ստուգումը դադարեց", "textContent": msg})
+            if tg and r.get("telegram_chat_id"):
+                requests.post(f"https://api.telegram.org/bot{tg}/sendMessage", timeout=30, json={"chat_id": r["telegram_chat_id"], "text": msg})
+    except Exception as ex:
+        print("alert_admin failed:", ex, file=sys.stderr)
 
 def main():
     recs = []
@@ -138,13 +168,28 @@ def main():
         print("no notices for", DAY); return 0
     counters = {"gnanshum": 0, "bac": 100, "achurd": 200}
     out = []
+    # reuse AI results already stored for the same notice (a day is processed up to three times): no second API call
+    data = json.load(open(DATA)) if os.path.exists(DATA) else {"days": []}
+    cache = {}
+    for d in data["days"]:
+        for t in d["tenders"]:
+            if t.get("ai"): cache[(t.get("kind"), t.get("url"))] = t
+    reused = 0
     for r in recs:
         kind = r.get("kind", "gnanshum"); counters[kind] += 1
         v, note = rule_verdict(r)
         ai_sum, ai_req, ai_cats, ai_tr = "", [], [], {}
         subj, cust, items = subj_of(r), short_cust(r.get("cust") or ""), items_of(r)
-        if KEY and r.get("spec_len"):
-            j = claude_verdict(r)
+        hit = cache.get((kind, r.get("url") or r.get("href")))
+        if hit:
+            reused += 1
+            j = dict(v=hit["v"], note=hit.get("note", ""), subj=hit.get("subj"), cust=hit.get("cust"), items=hit.get("items"), sum=hit.get("sum", ""),
+                     req=hit.get("req") or [], cats=hit.get("cats") or [],
+                     tr={L: dict(subj=hit.get(f"subj_{L}", ""), sum=hit.get(f"sum_{L}", ""), note=hit.get(f"note_{L}", ""), req=hit.get(f"req_{L}") or [])
+                         for L in ("ru", "en")})
+        else:
+            j = claude_verdict(r) if KEY and r.get("spec_len") else None
+        if True:
             if j:
                 v, note = j["v"], j.get("note", "")
                 subj = j.get("subj") or subj; cust = j.get("cust") or cust; items = j.get("items") or items
@@ -165,8 +210,9 @@ def main():
                         appr=appr_date(r.get("appr")), items=items[:3], v=v, note=note, pub=r.get("pub", ""),
                         dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
                         **({"price": r["price"], "price_src": r.get("price_src", "")} if r.get("price") else {}),
+                        **({"ai": True} if j else {}),
                         **{f"{k}_{L}": v2 for L, d in ai_tr.items() for k, v2 in d.items() if v2}))
-    data = json.load(open(DATA)) if os.path.exists(DATA) else {"days": []}
+    if AI_DOWN: alert_admin(AI_DOWN)
     old = next((d for d in data["days"] if d["date"] == DAY), None)
     if os.environ.get("BACKFILL") and old and len(old["tenders"]) >= len(out):
         print("backfill: existing day has", len(old["tenders"]), ">=", len(out), "- kept"); return 0
@@ -174,7 +220,7 @@ def main():
     data["days"] = sorted(days, key=lambda d: d["date"])[-30:]
     json.dump(data, open(DATA, "w"), ensure_ascii=False)
     from collections import Counter
-    print(DAY, len(out), dict(Counter(t["v"] for t in out)), "claude" if KEY else "rules")
+    print(DAY, len(out), dict(Counter(t["v"] for t in out)), "claude" if KEY else "rules", "reused", reused, "AI DOWN" if AI_DOWN else "")
     return 0
 
 if __name__ == "__main__":
