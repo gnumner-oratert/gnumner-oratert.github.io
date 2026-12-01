@@ -1,40 +1,40 @@
 <!DOCTYPE html>
-<html lang="hy">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Մասնակցում եմ — GnumnerAI</title>
-<meta name="description" content="Հիշեցում վերջնաժամկետից առաջ">
-<meta property="og:title" content="Մասնակցում եմ — GnumnerAI">
-<meta property="og:description" content="Հիշեցում վերջնաժամկետից առաջ">
+<title>Участвую | GnumnerAI</title>
+<meta name="description" content="Напоминание перед сроком">
+<meta property="og:title" content="Участвую | GnumnerAI">
+<meta property="og:description" content="Напоминание перед сроком">
 <meta name="robots" content="noindex">
-<link rel="alternate" hreflang="hy" href="track.html"><link rel="alternate" hreflang="ru" href="ru/track.html"><link rel="alternate" hreflang="en" href="en/track.html">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="hy" href="../track.html"><link rel="alternate" hreflang="ru" href="../ru/track.html"><link rel="alternate" hreflang="en" href="../en/track.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wdth,wght@62.5..100,400..800&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="../app.css">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
+<script src="../config.js"></script>
 <script src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Անցնել բովանդակությանը</a>
+<a class="skip" href="#main">Перейти к содержанию</a>
 <div class="wrap">
   <header class="mast">
-    <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Մենյու</button>
+    <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Меню</button>
     <div class="navbox" id="nav">
-      <nav aria-label="Հիմնական">
-        <a data-nav="features" href="features.html">Հնարավորություններ</a>
-        <a data-nav="pricing" href="pricing.html">Գներ</a>
-        <a data-nav="tools" href="tools.html">Գործիքներ</a>
-        <a data-nav="law" href="law-2027.html">Օրենք 2027</a>
+      <nav aria-label="Основное меню">
+        <a data-nav="features" href="features.html">Возможности</a>
+        <a data-nav="pricing" href="pricing.html">Цены</a>
+        <a data-nav="tools" href="tools.html">Инструменты</a>
+        <a data-nav="law" href="law-2027.html">Закон 2027</a>
       </nav>
       <div class="acts">
-        <div class="langs" aria-label="Լեզու"><a href="track.html" hreflang="hy" lang="hy" aria-current="true">Հայ</a><a href="ru/track.html" hreflang="ru" lang="ru">Рус</a><a href="en/track.html" hreflang="en" lang="en">Eng</a></div>
-        <a data-nav="account" class="login" href="account.html">Մուտք</a>
-        <a class="btn accent sm" href="signup.html">Փորձել անվճար</a>
+        <div class="langs" aria-label="Язык"><a href="../track.html" hreflang="hy" lang="hy">Հայ</a><a href="../ru/track.html" hreflang="ru" lang="ru" aria-current="true">Рус</a><a href="../en/track.html" hreflang="en" lang="en">Eng</a></div>
+        <a data-nav="account" class="login" href="account.html">Войти</a>
+        <a class="btn accent sm" href="signup.html">Попробовать бесплатно</a>
       </div>
     </div>
   </header>
@@ -42,35 +42,35 @@
 <main id="main">
 <div class="wrap">
   <section class="page" style="max-width:760px">
-    <h1>Մասնակցում եմ</h1>
+    <h1>Участвую</h1>
     <div class="card" id="nb"></div>
     <div id="login" class="hidden" style="margin-top:22px">
-      <p>Հիշեցում ստանալու համար մուտք գործեք։</p>
+      <p>Войдите, чтобы получать напоминание.</p>
       <form id="lf" style="max-width:420px">
-        <label>Էլ. փոստ<input type="email" name="email" required autocomplete="email"></label>
-        <label>Գաղտնաբառ<input type="password" name="password" required autocomplete="current-password"></label>
-        <div><button class="btn" type="submit">Մուտք և պահպանել</button></div>
+        <label>Эл. почта<input type="email" name="email" required autocomplete="email"></label>
+        <label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
+        <div><button class="btn" type="submit">Войти и сохранить</button></div>
       </form>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite" style="margin-top:18px"></div>
-    <p id="next" class="hidden" style="margin-top:16px"><a class="btn alt" href="account.html#tracked">Իմ ընթացակարգերը</a></p>
+    <p id="next" class="hidden" style="margin-top:16px"><a class="btn alt" href="account.html#tracked">Мои процедуры</a></p>
   </section>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const N = { url: qs("u"), code: qs("c"), subj: qs("s"), cust: qs("k"), dl: qs("d") };
-$("nb").innerHTML = `<div class="small muted">${esc(N.code)}</div><h3>${esc(N.subj || "Ընթացակարգ")}</h3><div>${esc(N.cust)}</div><div class="small">Վերջնաժամկետ՝ <b>${esc(N.dl || "—")}</b></div>`;
+$("nb").innerHTML = `<div class="small muted">${esc(N.code)}</div><h3>${esc(N.subj || "Процедура")}</h3><div>${esc(N.cust)}</div><div class="small">Срок: <b>${esc(N.dl || "—")}</b></div>`;
 async function save() {
-  if (!N.url) return say($("msg"), "Հղումը թերի է։ Բացեք այն ծանուցումից։", "err");
+  if (!N.url) return say($("msg"), "Ссылка неполная. Откройте её из уведомления.", "err");
   const { error } = await sb.rpc("track_notice", { p_code: N.code, p_subj: N.subj, p_cust: N.cust, p_dl: N.dl, p_url: N.url });
-  if (error) return say($("msg"), "Չստացվեց պահպանել. " + error.message, "err");
+  if (error) return say($("msg"), "Не удалось сохранить: " + error.message, "err");
   $("login").classList.add("hidden"); $("next").classList.remove("hidden");
-  say($("msg"), "Պահպանված է։ Վերջնաժամկետից մեկ օր առաջ հիշեցում կստանաք։", "ok");
+  say($("msg"), "Сохранено. За день до срока придёт напоминание.", "ok");
 }
 $("lf").addEventListener("submit", async e => {
   e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
   const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
-  if (error) return say($("msg"), "Էլ. փոստը կամ գաղտնաբառը սխալ է։", "err");
+  if (error) return say($("msg"), "Неверная почта или пароль.", "err");
   save();
 });
 (async () => {
@@ -84,18 +84,18 @@ $("lf").addEventListener("submit", async e => {
   <div class="wrap">
     <div class="fcols">
       <div class="fbrand">
-        <a class="brand" href="./"><img class="mark" src="logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
-        <p class="small">Պետական գնումների ծանուցումներ մատակարարների համար՝ ըստ ոլորտի, ամեն առավոտ։</p>
-        <p class="small indep">GnumnerAI-ը անկախ մասնավոր ծառայություն է։ Այն պետական մարմին չէ և կապ չունի ՀՀ ֆինանսների նախարարության կամ gnumner.minfin.am պաշտոնական կայքի հետ։</p>
+        <a class="brand" href="./"><img class="mark" src="../logo.svg" alt="" width="34" height="34"><span data-brand>GnumnerAI</span></a>
+        <p class="small">Уведомления о госзакупках Армении для поставщиков — по вашим отраслям, каждое утро.</p>
+        <p class="small indep">GnumnerAI — независимый частный сервис. Он не является госорганом и не связан с Министерством финансов РА или официальным сайтом gnumner.minfin.am.</p>
       </div>
-      <div><h4>Ծառայություն</h4>
-        <a href="features.html">Հնարավորություններ</a><a href="pricing.html">Գներ</a>
-        <a href="tools.html">Գործիքներ</a><a href="signup.html">Գրանցում</a></div>
-      <div><h4>Օգտակար</h4>
-        <a href="law-2027.html">Նոր օրենք 2027</a><a href="faq.html">Հարցեր և պատասխաններ</a>
-        <a href="about.html">Մեր մասին</a><a href="contact.html">Կապ</a></div>
-      <div><h4>Իրավական</h4>
-        <a href="terms.html">Օգտագործման պայմաններ</a><a href="terms.html#privacy">Գաղտնիություն</a></div>
+      <div><h4>Сервис</h4>
+        <a href="features.html">Возможности</a><a href="pricing.html">Цены</a>
+        <a href="tools.html">Инструменты</a><a href="signup.html">Регистрация</a></div>
+      <div><h4>Полезное</h4>
+        <a href="law-2027.html">Новый закон 2027</a><a href="faq.html">Вопросы и ответы</a>
+        <a href="about.html">О нас</a><a href="contact.html">Контакты</a></div>
+      <div><h4>Документы</h4>
+        <a href="terms.html">Условия использования</a><a href="terms.html#privacy">Конфиденциальность</a></div>
     </div>
     <footer></footer>
   </div>
