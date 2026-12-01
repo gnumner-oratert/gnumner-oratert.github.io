@@ -8,7 +8,7 @@ If the ANTHROPIC_API_KEY environment variable is set, each notice is judged by
 Claude (model from CLAUDE_MODEL, default claude-sonnet-5-5). Otherwise rule-based
 verdicts are used (rougher: more false alarms).
 """
-import json, os, re, sys, time
+import datetime as dt, json, os, re, sys, time
 import requests
 from categories import categorize, CATEGORIES
 
@@ -102,9 +102,11 @@ PROMPT = """You judge whether an Armenian public procurement technical specifica
 Return ONLY JSON: {"v":"risk|warn|ok|na","note":"one Armenian sentence (empty for plain ok)","subj":"short Armenian subject","cust":"short customer name","items":["≤3 short item names"],
 "sum":"2 short Armenian sentences for a supplier: what exactly is bought, quantity/scale, where and when it must be delivered or done",
 "req":["≤4 short Armenian phrases: the conditions a supplier must check before bidding - delivery term, prepayment/guarantee, licence or certificate, sample, warranty, installation; omit standard boilerplate"],
+"docs":["≤6 short Armenian phrases: what the bidder must submit or prepare - specific documents, certificates, licences, guarantees (bid/contract/qualification), samples, experience proof; only what this notice actually asks, no generic law boilerplate"],
+"traps":["≤3 short Armenian phrases: conditions in THIS notice that often get bids rejected or make the contract costly - very short delivery, high penalties, sample deadlines, unusual guarantees, required prior experience; empty if none"],
 "cats":["1-3 category ids from CATS that fit the subject"],
-"tr":{"ru":{"subj":"...","sum":"...","req":["..."],"note":"..."},"en":{"subj":"...","sum":"...","req":["..."],"note":"..."}}}.
-"tr" holds Russian and English translations of subj, sum, req and note (same meaning, empty where the Armenian is empty).
+"tr":{"ru":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."},"en":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."}}}.
+"tr" holds Russian and English translations of subj, sum, req, docs, traps and note (same meaning, empty where the Armenian is empty).
 CATS: __CATS__
 Base sum and req only on the text given; never invent numbers or dates.
 risk = specific brand/model/manufacturer/catalog number/origin required without «կամ համարժեք», mandatory brand list, or spec only one brand can meet.
@@ -135,6 +137,69 @@ def claude_verdict(r):
         except Exception as e:
             print("claude error:", str(e)[:150], file=sys.stderr); time.sleep(5 * (i + 1))
     return None
+
+def _pct(xs, q):
+    xs = sorted(xs); i = (len(xs) - 1) * q; lo = int(i)
+    return xs[lo] + (xs[min(lo + 1, len(xs) - 1)] - xs[lo]) * (i - lo)
+
+GENERIC = {"նախատ", "մատակա", "մատուց", "կատարմ", "աշխատ", "տեխնիկ", "սպասար", "համայն", "քաղաքա", "մարզպե", "նախարա", "կազմակ", "իրակա", "ձեռքբե"}
+
+def add_hints(out):
+    """Past e-auctions of similar items: how far below the estimate the winners went, typical number of bidders, a price range
+    for this notice when its estimated price is known, and the same buyer's earlier purchases first. Plain statistics, no AI."""
+    from prices import PriceIndex, stems
+    idx = PriceIndex()
+    if not idx.lots: return
+    for t in out:
+        if t.get("kind") not in ("gnanshum", "achurd", "bac"): continue
+        lots, seen = [], set()
+        names = (t.get("items") or [])[:3] or [t.get("subj", "")]
+        for name in names:
+            st = stems(name) - GENERIC
+            if not st: continue
+            cand = []
+            for L in idx.lots:
+                ls = stems(L["name"]) - GENERIC
+                common = len(st & ls)
+                if not common: continue
+                jac = common / len(st | ls)
+                if jac >= 0.5 and (common >= 2 or (len(st) == 1 and len(ls) <= 2)):
+                    cand.append((jac, L["d"] or "", L))
+            for _, _, L in sorted(cand, key=lambda x: (x[0], x[1]), reverse=True)[:6]:
+                if L["tid"] not in seen: seen.add(L["tid"]); lots.append(L)
+        if not lots: continue
+        cs = stems(t.get("cust"))
+        same = lambda L: bool(cs) and len(cs & stems(L.get("buyer"))) / max(1, len(cs)) >= 0.6
+        disc = [1 - L["wp"] / L["est"] for L in lots if L.get("est") and L.get("wp") and 0.3 <= L["wp"] / L["est"] <= 1.2]
+        bids = sorted(L.get("n") or 0 for L in lots if L.get("n"))
+        h = {"n": len(lots), "lots": [dict(name=L["name"][:90], buyer=L["buyer"][:80], d=L["d"], win=L.get("win", "")[:60], wp=L["wp"],
+                                           est=L.get("est"), n=L.get("n"), tid=L["tid"], same=same(L))
+                                      for L in sorted(lots, key=lambda L: (same(L), L["d"] or ""), reverse=True)[:5]]}
+        if len(disc) >= 3:
+            h.update(nd=len(disc), med=round(_pct(disc, .5), 3), lo=round(_pct(disc, .25), 3), hi=round(_pct(disc, .75), 3))
+            if t.get("price"):
+                h["range"] = [int(t["price"] * (1 - h["hi"])), int(t["price"] * (1 - h["lo"]))]
+        if bids: h["bids"] = bids[len(bids) // 2]
+        t["hint"] = h
+
+def store_notices(out, bodies):
+    """Notice details for the site's notice page and the "ask the notice" assistant (Supabase table public.notices)."""
+    sb, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (sb and key): return
+    H = {"apikey": key, "Authorization": f"Bearer {key}", "Prefer": "resolution=merge-duplicates"}
+    rows = []
+    for t in out:
+        rows.append({"key": f"{t['kind']}:{t.get('code') if t.get('code') not in ('', '—') else t.get('url')}", "day": DAY, "kind": t["kind"],
+                     "code": t.get("code", ""), "subj": t.get("subj", ""), "cust": t.get("cust", ""), "dl": t.get("dl", ""), "url": t.get("url", ""),
+                     "price": t.get("price"), "sum": t.get("sum", ""), "req": t.get("req") or [], "docs": t.get("docs") or [], "traps": t.get("traps") or [],
+                     "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"),
+                     "tr": {L: {k: t.get(f"{k}_{L}") for k in ("subj", "sum", "req", "docs", "traps", "note") if t.get(f"{k}_{L}")} for L in ("ru", "en")},
+                     "body": bodies.get((t["kind"], t.get("url")), "")})
+    for i in range(0, len(rows), 50):
+        r = requests.post(f"{sb}/rest/v1/notices", headers=H, json=rows[i:i + 50], timeout=60); r.raise_for_status()
+    old = str(dt.date.fromisoformat(DAY) - dt.timedelta(days=45))
+    requests.delete(f"{sb}/rest/v1/notices?day=lt.{old}", headers=H, timeout=60)
+    print("notices table:", len(rows))
 
 def alert_admin(err):
     """Tell the admins (e-mail + Telegram) that AI checks stopped, e.g. the API credit balance ran out."""
@@ -175,17 +240,19 @@ def main():
         for t in d["tenders"]:
             if t.get("ai"): cache[(t.get("kind"), t.get("url"))] = t
     reused = 0
+    bodies = {}
     for r in recs:
         kind = r.get("kind", "gnanshum"); counters[kind] += 1
         v, note = rule_verdict(r)
-        ai_sum, ai_req, ai_cats, ai_tr = "", [], [], {}
+        ai_sum, ai_req, ai_cats, ai_tr, ai_docs, ai_traps = "", [], [], {}, [], []
         subj, cust, items = subj_of(r), short_cust(r.get("cust") or ""), items_of(r)
         hit = cache.get((kind, r.get("url") or r.get("href")))
         if hit:
             reused += 1
             j = dict(v=hit["v"], note=hit.get("note", ""), subj=hit.get("subj"), cust=hit.get("cust"), items=hit.get("items"), sum=hit.get("sum", ""),
-                     req=hit.get("req") or [], cats=hit.get("cats") or [],
-                     tr={L: dict(subj=hit.get(f"subj_{L}", ""), sum=hit.get(f"sum_{L}", ""), note=hit.get(f"note_{L}", ""), req=hit.get(f"req_{L}") or [])
+                     req=hit.get("req") or [], cats=hit.get("cats") or [], docs=hit.get("docs") or [], traps=hit.get("traps") or [],
+                     tr={L: dict(subj=hit.get(f"subj_{L}", ""), sum=hit.get(f"sum_{L}", ""), note=hit.get(f"note_{L}", ""), req=hit.get(f"req_{L}") or [],
+                               docs=hit.get(f"docs_{L}") or [], traps=hit.get(f"traps_{L}") or [])
                          for L in ("ru", "en")})
         else:
             j = claude_verdict(r) if KEY and r.get("spec_len") else None
@@ -195,13 +262,18 @@ def main():
                 subj = j.get("subj") or subj; cust = j.get("cust") or cust; items = j.get("items") or items
                 ai_sum = norm(j.get("sum"))[:400]
                 ai_req = [norm(x)[:120] for x in (j.get("req") or []) if norm(x)][:4]
+                ai_docs = [norm(x)[:120] for x in (j.get("docs") or []) if norm(x)][:6]
+                ai_traps = [norm(x)[:140] for x in (j.get("traps") or []) if norm(x)][:3]
                 ai_cats = [c for c in (j.get("cats") or []) if c in VALID_CATS][:3]
                 for L in ("ru", "en"):   # translations for subscribers who chose Russian or English alerts
                     t = (j.get("tr") or {}).get(L) or {}
                     if isinstance(t, dict):
                         ai_tr[L] = dict(subj=norm(t.get("subj"))[:200], sum=norm(t.get("sum"))[:500], note=norm(t.get("note"))[:300],
-                                        req=[norm(x)[:140] for x in (t.get("req") or []) if norm(x)][:4])
+                                        req=[norm(x)[:140] for x in (t.get("req") or []) if norm(x)][:4],
+                                        docs=[norm(x)[:140] for x in (t.get("docs") or []) if norm(x)][:6],
+                                        traps=[norm(x)[:160] for x in (t.get("traps") or []) if norm(x)][:3])
         ea = r.get("ea") or {}
+        bodies[(kind, r.get("url") or r.get("href"))] = (r.get("spec") or "")[:12000]
         head = " ".join([subj, re.sub(r"[«\"“][^»\"”]*[»\"”]", " ", r.get("title", "")), " ".join(items), " ".join(r.get("items", []))])  # quoted parts are usually customer names
         cats = categorize(head, (r.get("spec") or "")[:3000])
         if ai_cats:  # AI categories first, rules add what AI missed
@@ -211,16 +283,33 @@ def main():
                         dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
                         **({"price": r["price"], "price_src": r.get("price_src", "")} if r.get("price") else {}),
                         **({"ai": True} if j else {}),
+                        **({"docs": ai_docs} if ai_docs else {}), **({"traps": ai_traps} if ai_traps else {}),
                         **{f"{k}_{L}": v2 for L, d in ai_tr.items() for k, v2 in d.items() if v2}))
+    try: add_hints(out)
+    except Exception as ex: print("price hints:", ex, file=sys.stderr)
     if AI_DOWN: alert_admin(AI_DOWN)
     old = next((d for d in data["days"] if d["date"] == DAY), None)
     if os.environ.get("BACKFILL") and old and len(old["tenders"]) >= len(out):
-        print("backfill: existing day has", len(old["tenders"]), ">=", len(out), "- kept"); return 0
+        # keep the day as it is, only add what the earlier pass did not have (price hints, prices, checklist) and refresh the notices table
+        new = {(t["kind"], t.get("url")): t for t in out}
+        for t in old["tenders"]:
+            n = new.get((t.get("kind"), t.get("url")))
+            if not n: continue
+            for k in ("hint", "price", "price_src", "docs", "traps", "docs_ru", "docs_en", "traps_ru", "traps_en"):
+                if n.get(k) and not t.get(k): t[k] = n[k]
+        json.dump(data, open(DATA, "w"), ensure_ascii=False)
+        print("backfill: existing day has", len(old["tenders"]), ">=", len(out), "- kept, extras merged")
+        try: store_notices(old["tenders"], bodies)
+        except Exception as ex: print("notices table:", ex, file=sys.stderr)
+        return 0
     days = [d for d in data["days"] if d["date"] != DAY] + [{"date": DAY, "tenders": out}]
     data["days"] = sorted(days, key=lambda d: d["date"])[-30:]
     json.dump(data, open(DATA, "w"), ensure_ascii=False)
     from collections import Counter
-    print(DAY, len(out), dict(Counter(t["v"] for t in out)), "claude" if KEY else "rules", "reused", reused, "AI DOWN" if AI_DOWN else "")
+    print(DAY, len(out), dict(Counter(t["v"] for t in out)), "claude" if KEY else "rules", "reused", reused, "AI DOWN" if AI_DOWN else "",
+          "hints", sum(1 for t in out if t.get("hint")))
+    try: store_notices(out, bodies)
+    except Exception as ex: print("notices table:", ex, file=sys.stderr)
     return 0
 
 if __name__ == "__main__":
