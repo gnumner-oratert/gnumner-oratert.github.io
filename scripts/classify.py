@@ -119,12 +119,14 @@ na = no specification text available.
 """.replace("__CATS__", ", ".join(f"{c[0]}={c[1]}" for c in CATEGORIES))
 
 AI_DOWN = ""   # set when the API refuses for billing/auth reasons: stop calling it and tell the admin
+AI_FAILS = 0   # notices in a row the AI could not handle; after 8 the run stops calling it (keeps the job inside its time limit)
 
 def claude_verdict(r):
-    global AI_DOWN
+    global AI_DOWN, AI_FAILS
     if AI_DOWN: return None
     body = dict(kind=r.get("kind"), title=r.get("title"), customer=r.get("cust"), subject=r.get("subj"),
                 brand_contexts=r.get("brand_ctx", [])[:8], keyword_counts=r.get("kw"), spec_excerpt=(r.get("spec") or "")[:7000])
+    last = "no valid answer"
     for i in range(3):
         try:
             res = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
@@ -140,9 +142,13 @@ def claude_verdict(r):
             if not m:
                 raise ValueError(f"no JSON (stop={data.get('stop_reason')}, blocks={[b.get('type') for b in data.get('content', [])]})")
             j = json.loads(m.group(0))
-            if j.get("v") in ("risk", "warn", "ok", "na"): return j
+            if j.get("v") in ("risk", "warn", "ok", "na"): AI_FAILS = 0; return j
         except Exception as e:
-            print("claude error:", str(e)[:150], file=sys.stderr); time.sleep(5 * (i + 1))
+            last = str(e)[:150]; print("claude error:", last, file=sys.stderr); time.sleep(5 * (i + 1))
+    AI_FAILS += 1
+    if AI_FAILS >= 8:
+        AI_DOWN = "8 notices in a row failed: " + last
+        print("claude stopped for this run:", AI_DOWN, file=sys.stderr)
     return None
 
 def _pct(xs, q):
@@ -202,11 +208,17 @@ def store_notices(out, bodies):
                      "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"),
                      "tr": {L: {k: t.get(f"{k}_{L}") for k in ("subj", "sum", "req", "docs", "traps", "note") if t.get(f"{k}_{L}")} for L in ("ru", "en")},
                      "body": bodies.get((t["kind"], t.get("url")), "")})
+    # one row per key (the same notice can appear twice in a day), and no NUL characters (Postgres text rejects them)
+    rows = list({r["key"]: r for r in rows}.values())
+    rows = json.loads(json.dumps(rows, ensure_ascii=False).replace("\\u0000", ""))
+    bad = 0
     for i in range(0, len(rows), 50):
-        r = requests.post(f"{sb}/rest/v1/notices", headers=H, json=rows[i:i + 50], timeout=60); r.raise_for_status()
+        r = requests.post(f"{sb}/rest/v1/notices", headers=H, json=rows[i:i + 50], timeout=60)
+        if r.status_code >= 300:
+            bad += 1; print("notices batch failed:", r.status_code, r.text[:300])
     old = str(dt.date.fromisoformat(DAY) - dt.timedelta(days=45))
     requests.delete(f"{sb}/rest/v1/notices?day=lt.{old}", headers=H, timeout=60)
-    print("notices table:", len(rows))
+    print("notices table:", len(rows), "rows" + (f", {bad} failed batches" if bad else ""))
 
 def alert_admin(err):
     """Tell the admins (e-mail + Telegram) that AI checks stopped, e.g. the API credit balance ran out."""
