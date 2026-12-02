@@ -27,7 +27,7 @@ H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
 NOW = dt.datetime.now(ZoneInfo("Asia/Yerevan"))
 TOMORROW = (NOW + dt.timedelta(days=1)).date()
 
-PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
+PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "consult_y": "Խորհրդատու (տարեկան)", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
         "watch_y": "Մոնիտորինգ (անհատ, տարեկան)", "watch_org_y": "Մոնիտորինգ (կազմակերպություն, տարեկան)"}
 T = {
     "hy": dict(

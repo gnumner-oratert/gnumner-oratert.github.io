@@ -737,7 +737,7 @@ def main():
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; continue
         lang = lang_of(s)
         if WEEKLY and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
-            mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") == "consult" else []
+            mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
             wg = [("", matches(s, week, s.get("only_flagged")), set(s.get("categories") or []), None)]
             for c in mine_w:
                 wg.append((c["company"], matches(c, week), set(c.get("categories") or []), c))
@@ -752,7 +752,7 @@ def main():
             stats["weekly"] += 1
             if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
         if s["id"] in sent: stats["already"] += 1; continue
-        mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") == "consult" else []
+        mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
         groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []), None)]
         for c in mine:
             label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
