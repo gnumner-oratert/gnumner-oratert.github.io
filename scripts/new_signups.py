@@ -22,7 +22,8 @@ BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 EXTRA = [x.strip() for x in os.environ.get("ADMIN_EMAIL", "").split(",") if x.strip()]
 H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
 
-PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)"}
+PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
+        "watch_y": "Մոնիտորինգ (անհատ, տարեկան)", "watch_org_y": "Մոնիտորինգ (կազմակերպություն, տարեկան)"}
 TIN = {"pending": "դեռ ստուգվում է", "ok": "գտնվեց ռեգիստրում", "mismatch": "գտնվեց, բայց անունը չի համընկնում",
        "notfound": "ՉԻ ԳՏՆՎԵԼ ռեգիստրում", "manual": "հաստատված է ձեռքով", "none": "նշված չէ"}
 DUP = {"tin": "ՀՎՀՀ-ով", "phone": "հեռախոսահամարով", "email": "էլ. հասցեով"}
@@ -40,7 +41,7 @@ def lines(s):
            ("Էլ. փոստ", s.get("email")), ("Հեռախոս", s.get("phone") or "—"),
            ("Փաթեթ", PLAN.get(s.get("plan"), s.get("plan")) + (" · մեկնարկային գին" if s.get("launch") else "")),
            ("Ծանուցումների լեզու", LANG.get(s.get("lang"), s.get("lang") or "hy")),
-           ("Ոլորտներ", str(len(s.get("categories") or [])) if s.get("plan") not in ("watch", "watch_org") else "բոլորը (միայն նշվածները)")]
+           ("Ոլորտներ", str(len(s.get("categories") or [])) if s.get("plan") not in ("watch", "watch_org", "watch_y", "watch_org_y") else "բոլորը (միայն նշվածները)")]
     if s.get("dup_of"):
         out.append(("Ուշադրություն", f"կրկնակի գրանցում՝ նույն {DUP.get(s['dup_of'], s['dup_of'])}, փորձաշրջան չի տրվել"))
     return [(k, v) for k, v in out if v]

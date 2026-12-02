@@ -37,7 +37,7 @@ DRY = bool(os.environ.get("DRY_RUN")) or bool(LOCAL)
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
 REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
 WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday recap of the previous Sunday..Saturday
-WATCH = ("watch", "watch_org")                                         # Monitoring plans: flagged notices only, all industries
+WATCH = ("watch", "watch_org", "watch_y", "watch_org_y")                                         # Monitoring plans: flagged notices only, all industries
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
 INK, MUTE, RULE, BG = "#1d1b2e", "#5b5870", "#e4e1f0", "#f3f2f8"
@@ -724,7 +724,7 @@ def main():
         except Exception as ex: print("flagged archive:", ex, file=sys.stderr)
 
     def recipients(s):   # organisation Monitoring plan: up to 5 more addresses
-        return [s["email"]] + ([x for x in (s.get("cc") or []) if x != s["email"]][:5] if s.get("plan") == "watch_org" else [])
+        return [s["email"]] + ([x for x in (s.get("cc") or []) if x != s["email"]][:5] if s.get("plan") in ("watch_org", "watch_org_y") else [])
 
     def deliver(to, subject, body, text, unsub, tag, **kw):
         if DRY:
