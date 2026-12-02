@@ -98,6 +98,7 @@ jobs:
       - name: Build page
         run: |
           python3 scripts/build.py
+          python3 scripts/home.py
           TZ=Asia/Yerevan date "+%F %T" > data/last_run.txt
 
       - name: Commit
