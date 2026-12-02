@@ -706,14 +706,21 @@ def main():
     flag_rows = {}
     for d in json.load(open(os.path.join(HERE, "..", "data", "days.json"), encoding="utf8"))["days"]:
         for t in d["tenders"]:
-            if t.get("v") not in ("risk", "warn"): continue
+            if t.get("v") not in ("risk", "warn") or not t.get("ai"): continue   # only AI-checked flags (the plain keyword check had many false alarms)
             k = f"{t.get('kind')}:{t.get('code') or t.get('url')}"
             flag_rows.setdefault(k, {"key": k, "day": d["date"], "kind": t.get("kind") or "", "code": t.get("code") or "",
                 "subj": t.get("subj") or "", "subj_ru": t.get("subj_ru") or "", "subj_en": t.get("subj_en") or "", "cust": t.get("cust") or "",
                 "dl": t.get("dl") or "", "url": t.get("url") or "", "v": t["v"], "note": t.get("note") or "",
                 "note_ru": t.get("note_ru") or "", "note_en": t.get("note_en") or "", "cats": categorize_record(t)})
-    if flag_rows and not DRY:
-        try: sb_post("flagged", list(flag_rows.values()))
+    if not DRY:
+        try:
+            if flag_rows: sb_post("flagged", list(flag_rows.values()))
+            # drop rows that are no longer flagged (re-checked by the AI, or old keyword-only flags)
+            stale = [r["key"] for r in sb_get("flagged?select=key") if r["key"] not in flag_rows]
+            for i in range(0, len(stale), 40):
+                q = ",".join('"' + k.replace('\\', '\\\\').replace('"', '\\"') + '"' for k in stale[i:i + 40])
+                r = requests.delete(f"{SB}/rest/v1/flagged", params={"key": f"in.({q})"}, timeout=60, headers=H()); r.raise_for_status()
+            print(f"flagged archive: {len(flag_rows)} kept, {len(stale)} removed")
         except Exception as ex: print("flagged archive:", ex, file=sys.stderr)
 
     def recipients(s):   # organisation Monitoring plan: up to 5 more addresses
