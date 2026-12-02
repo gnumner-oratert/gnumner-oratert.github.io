@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "Date YYYY-MM-DD (empty = today, Yerevan time)"
+        description: "Date YYYY-MM-DD (empty = yesterday before 15:00 Yerevan, otherwise today)"
         required: false
       notify:
         description: "Send subscriber e-mails for this date (yes/no)"
@@ -50,7 +50,10 @@ jobs:
         run: |
           D="${{ github.event.inputs.date }}"
           if [ -z "$D" ]; then
-            if [ "${{ github.event.schedule }}" = "41 3 * * *" ]; then
+            H=$(TZ=Asia/Yerevan date +%-H)
+            # Morning run (scheduled 07:41, or started by hand between 05:00 and 14:59):
+            # re-check yesterday's notices and send the subscriber alerts.
+            if [ "${{ github.event.schedule }}" = "41 3 * * *" ] || { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$H" -ge 5 ] && [ "$H" -lt 15 ]; }; then
               D=$(TZ=Asia/Yerevan date -d yesterday +%F); echo "BACKFILL=1" >> "$GITHUB_ENV"
             else
               # GitHub often starts scheduled runs 30-60 min late; a 23:41 run may
@@ -105,8 +108,9 @@ jobs:
           git diff --cached --quiet && echo "no changes" || (git commit -m "Digest $DAY" && git push)
 
       - name: Notify subscribers
-        # morning run (07:41) sends yesterday's notices; manual run with notify=yes sends the chosen date
-        if: env.BACKFILL == '1' || github.event.inputs.notify == 'yes'
+        # morning run (07:41) sends yesterday's notices; a manual run sends only with notify=yes
+        # (each subscriber gets one alert per day: already-sent subscribers are skipped)
+        if: (env.BACKFILL == '1' && github.event_name == 'schedule') || github.event.inputs.notify == 'yes'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
