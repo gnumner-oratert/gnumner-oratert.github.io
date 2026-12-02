@@ -68,7 +68,10 @@ CONTRAST TOUCH POINTS INTERACTIVE SYSTEM BOARD STANDARD BASIC ADVANCED PLUS MAX 
 SERVICE CLOUD SERVER CLIENT USER USERS ADMIN STORAGE NETWORK SECURITY BACKUP POWER SUPPLY INPUT OUTPUT LEVEL HIGH LOW MEDIUM SIZE WEIGHT COLOR
 BLACK WHITE GREY GRAY BLUE RED GREEN YELLOW OFFICE HOME BUSINESS EDITION SINGLE DOUBLE DUAL QUAD CORE THREAD SPEED FAST SLOW TOTAL NET GROSS
 HDMI-OUT RJ-45 USB-A USB-B MICRO NANO SLIM COMPACT PORTABLE WIRELESS WIRED DIGITAL ANALOG ANALOGUE AUTO MANUAL FRONT BACK REAR TOP BOTTOM
-WINDOWS LINUX ANDROID IOS MACOS RYZEN INTEL CORE CELERON PENTIUM XEON ATHLON""".split())
+WINDOWS LINUX ANDROID IOS MACOS RYZEN INTEL CORE CELERON PENTIUM XEON ATHLON
+VOIP VOICE IVR PBX IP-PBX SIP SOFTPHONE CALL CALLS CENTER CENTRE RECORDER RECORDING CRM ERP API SDK SMS MMS GSM LTE WI-FI WIFI LAN WAN VPN
+USB LED LCD OLED IPS HDMI VGA DVI SSD HDD RAM ROM CPU GPU UPS DNS DHCP HTTP HTTPS FTP SSL TLS PDF CSV XML JSON SQL WEB ONLINE OFFLINE
+EMAIL E-MAIL FAX SCANNER PRINTER COPIER MONITOR CAMERA VIDEO AUDIO MICROPHONE SPEAKER HEADSET ROUTER SWITCH MODEM CABLE ADAPTER""".split())
 def brandish(w):
     u = w.upper().strip(".-")
     if u in NOT_BRAND or u in EN or len(u) < 3: return False
@@ -126,13 +129,17 @@ def claude_verdict(r):
         try:
             res = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
                 "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json=dict(model=MODEL, max_tokens=2000, system=PROMPT,
+                json=dict(model=MODEL, max_tokens=4000, system=PROMPT,
                           messages=[{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]))
             if res.status_code in (400, 401, 403) and re.search(r"credit balance|billing|invalid x-api-key|authentication|permission", res.text, re.I):
                 AI_DOWN = f"{res.status_code}: {res.text[:200]}"; print("claude unavailable:", AI_DOWN, file=sys.stderr); return None
             res.raise_for_status()
-            txt = res.json()["content"][0]["text"]
-            j = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
+            data = res.json()
+            txt = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+            m = re.search(r"\{.*\}", txt, re.S)
+            if not m:
+                raise ValueError(f"no JSON (stop={data.get('stop_reason')}, blocks={[b.get('type') for b in data.get('content', [])]})")
+            j = json.loads(m.group(0))
             if j.get("v") in ("risk", "warn", "ok", "na"): return j
         except Exception as e:
             print("claude error:", str(e)[:150], file=sys.stderr); time.sleep(5 * (i + 1))
