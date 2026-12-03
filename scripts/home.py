@@ -9,6 +9,7 @@ once a week, on Monday. If that week has fewer than 3 days of data, the last 7 d
 
 Runs in .github/workflows/daily.yml (Build page step); the landing reads it from DATA_URL/home.json.
 """
+from collections import Counter
 import datetime as dt, json, os, re, sys
 from zoneinfo import ZoneInfo
 
@@ -74,7 +75,7 @@ def main():
     if risk: slips.append(slip(risk, True))
     slips += [slip(t) for t in plain[1:2]]
     data = {"from": frm, "to": to, "days": len(sel), "total": len(recs), "per_day": round(len(recs) / max(1, len(sel))),
-            "cats": len(cats), "flagged": len(flagged), "ai_share": round(sum(1 for t in recs if t.get("ai")) / max(1, len(recs)), 2),
+            "cats": len(cats), "per_cat": dict(Counter(c for t in recs for c in (t.get("cats") or [])).most_common()), "flagged": len(flagged), "ai_share": round(sum(1 for t in recs if t.get("ai")) / max(1, len(recs)), 2),
             "slips": slips}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(data, open(OUT, "w", encoding="utf8"), ensure_ascii=False, indent=1)
