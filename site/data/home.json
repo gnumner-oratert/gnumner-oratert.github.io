@@ -2,11 +2,11 @@
  "from": "2026-11-27",
  "to": "2026-12-02",
  "days": 5,
- "total": 476,
+ "total": 475,
  "per_day": 95,
  "cats": 19,
  "flagged": 11,
- "ai_share": 0.26,
+ "ai_share": 0.25,
  "slips": [
   {
    "kind": "achurd",
