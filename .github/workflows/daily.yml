@@ -135,4 +135,10 @@ jobs:
         with:
           path: site
       - id: deploy
+        continue-on-error: true   # GitHub sometimes fails here for a moment ("No artifacts named github-pages"); try once more
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
