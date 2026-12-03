@@ -1,0 +1,43 @@
+name: Test alert
+
+# Sends one subscriber a test alert (first 10 notices of a day) without fetching anything new and
+# without marking the day as sent. Use it to check the e-mail and Telegram look after a change.
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        description: "Subscriber e-mail or company name"
+        required: true
+        default: "GnumnerAI"
+      date:
+        description: "Date YYYY-MM-DD (empty = latest day with data)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Send test alert
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+          TEST_TO: ${{ github.event.inputs.to }}
+        run: |
+          D="${{ github.event.inputs.date }}"
+          [ -z "$D" ] && D=$(python3 -c "import json;print(json.load(open('data/days.json'))['days'][-1]['date'])")
+          echo "Test alert for $D to $TEST_TO"
+          cd scripts && python3 notify.py "$D"
