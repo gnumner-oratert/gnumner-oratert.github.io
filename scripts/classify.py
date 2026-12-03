@@ -101,15 +101,15 @@ def rule_verdict(r):
     return "ok", ""
 
 # ---------- Claude verdict ----------
-PROMPT = """You judge whether an Armenian public procurement technical specification is discriminatory.
+PROMPT_T = """You judge whether an Armenian public procurement technical specification is discriminatory.
 Return ONLY JSON: {"v":"risk|warn|ok|na","note":"one Armenian sentence (empty for plain ok)","subj":"short Armenian subject","cust":"short customer name","items":["≤3 short item names"],
 "sum":"2 short Armenian sentences for a supplier: what exactly is bought, quantity/scale, where and when it must be delivered or done",
 "req":["≤4 short Armenian phrases: the conditions a supplier must check before bidding - delivery term, prepayment/guarantee, licence or certificate, sample, warranty, installation; omit standard boilerplate"],
 "docs":["≤6 short Armenian phrases: what the bidder must submit or prepare - specific documents, certificates, licences, guarantees (bid/contract/qualification), samples, experience proof; only what this notice actually asks, no generic law boilerplate"],
 "traps":["≤3 short Armenian phrases: conditions in THIS notice that often get bids rejected or make the contract costly - very short delivery (only when the text gives a short term in days), high penalties, sample deadlines, unusual guarantees, required prior experience, a fixed price for a long period (e.g. fuel or food delivered in parts over a year). Compare dates with 'today' in the input: delivery 'by request until <end of year>' is a LONG term, never call it short. Empty if none"],
 "cats":["1-3 category ids from CATS that fit the subject"],
-"tr":{"ru":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."},"en":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."}}}.
-"tr" holds Russian and English translations of subj, sum, req, docs, traps and note (same meaning, empty where the Armenian is empty).
+"price":0__TR__}.
+"price" = the total estimated price (նախահաշվային գին / ընդհանուր գին / գնման համար նախատեսված ֆինանսական միջոցներ) in AMD as a plain number, only when the text states it; 0 when not stated. Never guess.__TRNOTE__
 CATS: __CATS__
 Base sum and req only on the text given; never invent numbers or dates.
 risk = specific brand/model/manufacturer/catalog number/origin required without «կամ համարժեք», mandatory brand list, or spec only one brand can meet.
@@ -117,7 +117,29 @@ warn = restrictive but possibly justified: reagents/spare parts for an existing 
 ok = nothing found; brands only as examples or with «կամ համարժեք»/«կամ նմանատիպ»; customer's own equipment; standards (ISO, CE, FDA, SAE, API, EAC, hygiene norms); medical eponyms; «առնվազն <model>» performance floor; template column header «ապրանքային նշանը, արտադրողի անվանումը» is NOT evidence.
 na = no specification text available.
 """.replace("__CATS__", ", ".join(f"{c[0]}={c[1]}" for c in CATEGORIES))
+LANG_NAMES = {"ru": "Russian", "en": "English"}
+TR_ITEM = '{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."}'
 
+def prompt_for(langs):
+    """Ask for translations only into the languages some subscriber actually reads (output tokens are the expensive part)."""
+    if not langs: return PROMPT_T.replace("__TR__", "").replace("__TRNOTE__", "")
+    tr = ',\n"tr":{' + ",".join(f'"{L}":{TR_ITEM}' for L in langs) + "}"
+    note = f'\n"tr" holds {" and ".join(LANG_NAMES[L] for L in langs)} translations of subj, sum, req, docs, traps and note (same meaning, empty where the Armenian is empty).'
+    return PROMPT_T.replace("__TR__", tr).replace("__TRNOTE__", note)
+
+def needed_langs():
+    """ru/en if any subscriber (or a consultant's client) gets alerts in that language; both when the check fails."""
+    sb, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (sb and key): return ["ru", "en"]
+    try:
+        r = requests.get(f"{sb}/rest/v1/subscribers?select=*", headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=60)
+        r.raise_for_status()
+        found = set(re.findall(r'"lang":\s*"(ru|en)"', json.dumps(r.json())))
+        return [L for L in ("ru", "en") if L in found]
+    except Exception as ex:
+        print("langs check:", ex, file=sys.stderr); return ["ru", "en"]
+
+PROMPT = PROMPT_T   # set in main() from the subscribers' languages
 AI_DOWN = ""   # set when the API refuses for billing/auth reasons: stop calling it and tell the admin
 AI_FAILS = 0   # notices in a row the AI could not handle; after 8 the run stops calling it (keeps the job inside its time limit)
 
@@ -131,7 +153,7 @@ def claude_verdict(r):
         try:
             res = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
                 "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json=dict(model=MODEL, max_tokens=4000, system=PROMPT,
+                json=dict(model=MODEL, max_tokens=4000, system=[{"type": "text", "text": PROMPT, "cache_control": {"type": "ephemeral"}}],
                           messages=[{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]))
             if res.status_code in (400, 401, 403) and re.search(r"credit balance|billing|invalid x-api-key|authentication|permission", res.text, re.I):
                 AI_DOWN = f"{res.status_code}: {res.text[:200]}"; print("claude unavailable:", AI_DOWN, file=sys.stderr); return None
@@ -250,6 +272,10 @@ def main():
         if os.path.exists(p): recs += json.load(open(p))
     if not recs:
         print("no notices for", DAY); return 0
+    global PROMPT
+    langs = needed_langs() if KEY else []
+    PROMPT = prompt_for(langs)
+    print("translations for:", langs or "none")
     counters = {"gnanshum": 0, "bac": 100, "achurd": 200}
     out = []
     # reuse AI results already stored for the same notice (a day is processed up to three times): no second API call
@@ -270,6 +296,7 @@ def main():
             reused += 1
             j = dict(v=hit["v"], note=hit.get("note", ""), subj=hit.get("subj"), cust=hit.get("cust"), items=hit.get("items"), sum=hit.get("sum", ""),
                      req=hit.get("req") or [], cats=hit.get("cats") or [], docs=hit.get("docs") or [], traps=hit.get("traps") or [],
+                     price=hit.get("price") if hit.get("price_src") == "ai" else 0,
                      tr={L: dict(subj=hit.get(f"subj_{L}", ""), sum=hit.get(f"sum_{L}", ""), note=hit.get(f"note_{L}", ""), req=hit.get(f"req_{L}") or [],
                                docs=hit.get(f"docs_{L}") or [], traps=hit.get(f"traps_{L}") or [])
                          for L in ("ru", "en")})
@@ -291,6 +318,11 @@ def main():
                                         req=[norm(x)[:140] for x in (t.get("req") or []) if norm(x)][:4],
                                         docs=[norm(x)[:140] for x in (t.get("docs") or []) if norm(x)][:6],
                                         traps=[norm(x)[:160] for x in (t.get("traps") or []) if norm(x)][:3])
+        if j and not r.get("price"):   # the estimated price, read by the AI when the scraper did not find it
+            try:
+                ap = int(float(str(j.get("price") or 0).replace(",", "").replace(" ", "")))
+                if 10000 <= ap <= 50_000_000_000: r["price"], r["price_src"] = ap, "ai"
+            except (TypeError, ValueError): pass
         ea = r.get("ea") or {}
         bodies[(kind, r.get("url") or r.get("href"))] = (r.get("spec") or "")[:12000]
         head = " ".join([subj, re.sub(r"[«\"“][^»\"”]*[»\"”]", " ", r.get("title", "")), " ".join(items), " ".join(r.get("items", []))])  # quoted parts are usually customer names
