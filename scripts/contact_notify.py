@@ -8,7 +8,7 @@ Marks each message contact_messages.notified = true.
 Environment: SUPABASE_URL, SUPABASE_SERVICE_KEY, BREVO_API_KEY, MAIL_FROM, TELEGRAM_BOT_TOKEN,
              SITE_URL, BRAND, ADMIN_EMAIL (optional, comma-separated)
 """
-import html, os, re, sys
+import html, os, re, sys, urllib.parse
 import requests
 
 SB = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -26,6 +26,12 @@ LANG = {"hy": "հայերեն", "ru": "ռուսերեն", "en": "անգլերե�
 
 def get(path):
     r = requests.get(f"{SB}/rest/v1/{path}", headers=H, timeout=30); r.raise_for_status(); return r.json()
+
+
+def gmail(c, topic):
+    """Gmail compose link: the visitor's address, a subject and the question quoted below."""
+    body = f"Բարև Ձեզ, {c.get('name') or ''},\n\n\n\nՀարգանքով՝\nGnumnerAI թիմ\n\n---\n" + "\n".join("> " + l for l in c["body"][:1500].splitlines())
+    return "https://mail.google.com/mail/?" + urllib.parse.urlencode({"view": "cm", "fs": "1", "to": c["email"], "su": f"Re: {topic} — {BRAND}", "body": body}, quote_via=urllib.parse.quote)
 
 
 def main():
@@ -53,7 +59,8 @@ def main():
             body = (f'<div style="font-family:Arial,sans-serif;color:#14213d;max-width:600px">'
                     f'<h2 style="margin:0 0 10px">Նոր հաղորդագրություն «Կապ» էջից</h2><table>{rows}</table>'
                     f'<div style="margin:14px 0;padding:12px 14px;background:#f2f5f8;border-radius:8px;white-space:pre-wrap">{html.escape(c["body"])}</div>'
-                    f'<p style="color:#4a5672">Պատասխանելու համար պարզապես սեղմեք «Reply» (Պատասխանել)՝ նամակը կգնա {html.escape(c["email"])} հասցեին։'
+                    f'<p><a href="{html.escape(gmail(c, topic))}" style="display:inline-block;background:#4b3aa8;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">✉️ Պատասխանել Gmail-ով</a></p>'
+                    f'<p style="color:#4a5672">Կամ պարզապես սեղմեք «Reply» (Պատասխանել)՝ նամակը կգնա {html.escape(c["email"])} հասցեին։'
                     + (f' <a href="{admin_url}">Ադմին էջ</a>' if admin_url else "") + "</p></div>")
             text = "Նոր հաղորդագրություն «Կապ» էջից\n" + "\n".join(f"{k}: {v}" for k, v in info) + "\n\n" + c["body"]
             r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"},
@@ -62,7 +69,9 @@ def main():
             if r.status_code >= 300: print("brevo", r.status_code, r.text[:200], file=sys.stderr); ok = False
         if chats and TG:
             msg = (f"✉️ <b>Նոր հաղորդագրություն «Կապ» էջից</b>\n" + "\n".join(f"{html.escape(k)}: <b>{html.escape(v)}</b>" for k, v in info)
-                   + f"\n\n{html.escape(c['body'][:3000])}\n\nՊատասխանեք նամակով՝ {html.escape(c['email'])}"
+                   + f"\n\n{html.escape(c['body'][:3000])}\n\n"
+                   + f'<a href="{gmail(c, topic)}">✉️ Պատասխանել Gmail-ով</a>'
+                   + f"  ({html.escape(c['email'])})"
                    + (f'\n<a href="{admin_url}">Ադմին էջ</a>' if admin_url else ""))
             for ch in chats:
                 r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=30,
