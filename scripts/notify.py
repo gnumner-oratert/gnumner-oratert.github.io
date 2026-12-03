@@ -34,6 +34,9 @@ SITE = (os.environ.get("SITE_URL", "") or "https://example.am").rstrip("/")
 BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 LOCAL = os.environ.get("SUBSCRIBERS_JSON", "")
 DRY = bool(os.environ.get("DRY_RUN")) or bool(LOCAL)
+# test send: only the subscriber whose e-mail or company matches TEST_TO, first 10 notices, "[Test]" in the subject;
+# nothing is recorded, so the real alert for that day still goes out
+TEST = os.environ.get("TEST_TO", "").strip().lower()
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
 REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
 WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday recap of the previous Sunday..Saturday
@@ -697,6 +700,10 @@ def main():
         print("notify: SUPABASE_URL / SUPABASE_SERVICE_KEY not set - skipped"); return 0
     notices = day_notices()
     subs, clients, tracked, sent = load()
+    if TEST:
+        subs = [s for s in subs if TEST in ((s.get("email") or "").lower(), (s.get("company") or "").strip().lower())]
+        sent, tracked = {}, []
+        print("TEST send to", len(subs), "subscriber(s)")
     bl, soon = public_json("blacklist.json"), public_json("soon.json")
     month, month_start = month_notices() if REPORT_DAY else ([], None)
     week, w_start, w_end = week_notices() if WEEKLY else ([], None, None)
@@ -713,7 +720,7 @@ def main():
                 "subj": t.get("subj") or "", "subj_ru": t.get("subj_ru") or "", "subj_en": t.get("subj_en") or "", "cust": t.get("cust") or "",
                 "dl": t.get("dl") or "", "url": t.get("url") or "", "v": t["v"], "note": t.get("note") or "",
                 "note_ru": t.get("note_ru") or "", "note_en": t.get("note_en") or "", "cats": categorize_record(t)})
-    if not DRY:
+    if not DRY and not TEST:
         try:
             if flag_rows: sb_post("flagged", list(flag_rows.values()))
             # drop rows that are no longer flagged (re-checked by the AI, or old keyword-only flags)
@@ -737,7 +744,7 @@ def main():
         state = effective(s)
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; continue
         lang = lang_of(s)
-        if WEEKLY and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
+        if WEEKLY and not TEST and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
             mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
             wg = [("", matches(s, week, s.get("only_flagged")), set(s.get("categories") or []), None)]
             for c in mine_w:
@@ -761,6 +768,7 @@ def main():
         if done is not None:
             groups = [(g[0], [t for t in g[1] if nkey(t) not in done], g[2], g[3]) for g in groups]
             if not any(g[1] for g in groups): stats["already"] += 1; continue
+        if TEST: groups = [(g[0], g[1][:10], g[2], g[3]) for g in groups]
         new_keys = {nkey(t) for g in groups for t in g[1]}
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
         alerts = partner_alerts(s, bl, lang)
@@ -770,7 +778,7 @@ def main():
         if s.get("plan") in WATCH: alerts, sn = [], []   # Monitoring plans: flagged notices only
 
         # monthly report for consultants (1st of the month)
-        if REPORT_DAY and mine and month:
+        if REPORT_DAY and not TEST and mine and month:
             profiles = [(s.get("company") or tr("you", lang), s)] + [(c["company"], c) for c in mine]
             subj, body, text = report(s, profiles, month, month_start)
             if s.get("email_on", True) and deliver(s["email"], subj, body, text, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.report"):
@@ -784,6 +792,7 @@ def main():
         r = render(s, state, groups, rem, alerts, sn)
         if not r: stats["empty"] += 1; continue
         subject, body, text, unsub = r
+        if TEST: subject = "[Test] " + subject
         n = sum(len(g[1]) for g in groups)
         ok = True
         if s.get("email_on", True):
@@ -793,6 +802,7 @@ def main():
         if s.get("telegram_chat_id"):
             msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH)
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
+            if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
             if DRY:
                 open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
             elif TG:
@@ -805,7 +815,7 @@ def main():
             if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
                               sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
-        if DRY: continue
+        if DRY or TEST: continue
         if ok:
             keys = sorted((done or set()) | new_keys)
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
