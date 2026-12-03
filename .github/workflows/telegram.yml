@@ -29,3 +29,5 @@ jobs:
         run: python3 scripts/new_signups.py
       - name: Remind subscribers whose access ends tomorrow
         run: python3 scripts/expiry.py
+      - name: Tell the admin about Contact page messages
+        run: python3 scripts/contact_notify.py
