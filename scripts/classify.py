@@ -106,7 +106,7 @@ Return ONLY JSON: {"v":"risk|warn|ok|na","note":"one Armenian sentence (empty fo
 "sum":"2 short Armenian sentences for a supplier: what exactly is bought, quantity/scale, where and when it must be delivered or done",
 "req":["≤4 short Armenian phrases: the conditions a supplier must check before bidding - delivery term, prepayment/guarantee, licence or certificate, sample, warranty, installation; omit standard boilerplate"],
 "docs":["≤6 short Armenian phrases: what the bidder must submit or prepare - specific documents, certificates, licences, guarantees (bid/contract/qualification), samples, experience proof; only what this notice actually asks, no generic law boilerplate"],
-"traps":["≤3 short Armenian phrases: conditions in THIS notice that often get bids rejected or make the contract costly - very short delivery, high penalties, sample deadlines, unusual guarantees, required prior experience; empty if none"],
+"traps":["≤3 short Armenian phrases: conditions in THIS notice that often get bids rejected or make the contract costly - very short delivery (only when the text gives a short term in days), high penalties, sample deadlines, unusual guarantees, required prior experience, a fixed price for a long period (e.g. fuel or food delivered in parts over a year). Compare dates with 'today' in the input: delivery 'by request until <end of year>' is a LONG term, never call it short. Empty if none"],
 "cats":["1-3 category ids from CATS that fit the subject"],
 "tr":{"ru":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."},"en":{"subj":"...","sum":"...","req":["..."],"docs":["..."],"traps":["..."],"note":"..."}}}.
 "tr" holds Russian and English translations of subj, sum, req, docs, traps and note (same meaning, empty where the Armenian is empty).
@@ -124,7 +124,7 @@ AI_FAILS = 0   # notices in a row the AI could not handle; after 8 the run stops
 def claude_verdict(r):
     global AI_DOWN, AI_FAILS
     if AI_DOWN: return None
-    body = dict(kind=r.get("kind"), title=r.get("title"), customer=r.get("cust"), subject=r.get("subj"),
+    body = dict(today=dt.date.today().isoformat(), kind=r.get("kind"), title=r.get("title"), customer=r.get("cust"), subject=r.get("subj"),
                 brand_contexts=r.get("brand_ctx", [])[:8], keyword_counts=r.get("kw"), spec_excerpt=(r.get("spec") or "")[:7000])
     last = "no valid answer"
     for i in range(3):
