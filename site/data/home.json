@@ -1,0 +1,45 @@
+{
+ "from": "2026-11-27",
+ "to": "2026-12-02",
+ "days": 5,
+ "total": 476,
+ "per_day": 95,
+ "cats": 19,
+ "flagged": 11,
+ "ai_share": 0.26,
+ "slips": [
+  {
+   "kind": "achurd",
+   "code": "ՀՀ ՀԿԿ-ԷԱՃԾՁԲ-ՊԱՀՆՈՐԴ-27/9",
+   "cust": "ՀՀ հակակոռուպցիոն կոմիտե",
+   "dl": "2026-12-17 14:00",
+   "subj": "Պահնորդական ծառայություններ",
+   "subj_ru": "Охранные услуги",
+   "subj_en": "Security guard services",
+   "flagged": false
+  },
+  {
+   "kind": "bac",
+   "code": "ՀՀՔԿ-ԲՄԱՇՁԲ-26/23",
+   "cust": "ՀՀ քաղաքաշինության կոմիտե",
+   "dl": "2027-01-07 11:00",
+   "subj": "Մանկատան մասնաշենքերի հիմնանորոգում և վերակառուցում",
+   "subj_ru": "Капитальный ремонт и реконструкция корпусов детского дома",
+   "subj_en": "Major renovation and reconstruction of children's home buildings",
+   "flagged": true,
+   "note": "Սպեցիֆիկացիայում նշված են Amran ամրանի ապրանքանիշը և «Ռուսական արտադրության» պահանջը, Knauf (Վրաստան) գիպսաերիզը, ինչպես նաև Չինաստանի ծագումը խեցեսալի և պրեսգրանիտի համար՝ առանց «կամ համարժեք» նշման։",
+   "note_ru": "В спецификации указаны бренд Amran, производство России и Knauf (Грузия) без оговорки «или эквивалент».",
+   "note_en": "The specification names the Amran brand, Russian production and Knauf (Georgia) without an \"or equivalent\" clause."
+  },
+  {
+   "kind": "achurd",
+   "code": "ՀՀ ՆԳՆ ԷԱՃԱՊՁԲ-2027/Ս-9",
+   "cust": "ՀՀ ներքին գործերի նախարարություն",
+   "dl": "2026-12-15 11:00",
+   "subj": "Գրասենյակային նյութերի ձեռքբերում ՆԳՆ-ի համար",
+   "subj_ru": "Закупка канцелярских материалов для нужд МВД",
+   "subj_en": "Purchase of office supplies for the Ministry of Internal Affairs",
+   "flagged": false
+  }
+ ]
+}
