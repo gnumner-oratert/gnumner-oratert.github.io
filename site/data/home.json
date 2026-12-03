@@ -1,21 +1,21 @@
 {
  "from": "2026-11-27",
- "to": "2026-12-02",
- "days": 5,
- "total": 475,
- "per_day": 95,
+ "to": "2026-12-03",
+ "days": 6,
+ "total": 594,
+ "per_day": 99,
  "cats": 19,
- "flagged": 11,
- "ai_share": 0.25,
+ "flagged": 41,
+ "ai_share": 0.4,
  "slips": [
   {
-   "kind": "achurd",
-   "code": "ՀՀ ՀԿԿ-ԷԱՃԾՁԲ-ՊԱՀՆՈՐԴ-27/9",
-   "cust": "ՀՀ հակակոռուպցիոն կոմիտե",
-   "dl": "2026-12-17 14:00",
-   "subj": "Պահնորդական ծառայություններ",
-   "subj_ru": "Охранные услуги",
-   "subj_en": "Security guard services",
+   "kind": "bac",
+   "code": "ԵՔ-ԲՄԱՇՁԲ-27/10",
+   "cust": "Երևանի քաղաքապետարան",
+   "dl": "2027-01-08 10:00",
+   "subj": "Մանկապարտեզի հիմնանորոգում և բակի բարեկարգում",
+   "subj_ru": "Капитальный ремонт детского сада и благоустройство двора",
+   "subj_en": "Major renovation of a kindergarten and yard landscaping",
    "flagged": false
   },
   {
@@ -32,13 +32,13 @@
    "note_en": "The specification names the Amran brand, Russian production and Knauf (Georgia) without an \"or equivalent\" clause."
   },
   {
-   "kind": "achurd",
-   "code": "ՀՀ ՆԳՆ ԷԱՃԱՊՁԲ-2027/Ս-9",
-   "cust": "ՀՀ ներքին գործերի նախարարություն",
-   "dl": "2026-12-15 11:00",
-   "subj": "Գրասենյակային նյութերի ձեռքբերում ՆԳՆ-ի համար",
-   "subj_ru": "Закупка канцелярских материалов для нужд МВД",
-   "subj_en": "Purchase of office supplies for the Ministry of Internal Affairs",
+   "kind": "bac",
+   "code": "ՀՀ ՊՆ-ԲՄԱՊՁԲ-27-10/4",
+   "cust": "ՀՀ պաշտպանության նախարարություն",
+   "dl": "2027-01-04 11:00",
+   "subj": "Էլեկտրական մալուխ, լար և օդատաքացուցիչ",
+   "subj_ru": "Электрические кабели, провода и масляный обогреватель",
+   "subj_en": "Electrical cables, wires and oil-filled heater",
    "flagged": false
   }
  ]
