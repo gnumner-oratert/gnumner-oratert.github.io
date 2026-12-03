@@ -311,7 +311,8 @@ def load():
     clients = sb_get("clients?select=*")
     tomorrow = str(TODAY + dt.timedelta(days=1))
     tracked = [x for x in sb_get("tracked?select=*&reminded=eq.false") if (x.get("dl") or "")[:10] == tomorrow]
-    sent = {s["subscriber_id"] for s in sb_get(f"sends?select=subscriber_id&day=eq.{DAY}")}
+    # notices already sent today, per subscriber (a later run sends only the new ones)
+    sent = {s["subscriber_id"]: set(s.get("keys") or []) for s in sb_get(f"sends?select=subscriber_id,keys&day=eq.{DAY}")}
     return subs, clients, tracked, sent
 
 
@@ -751,12 +752,16 @@ def main():
                 elif TG: wok = send_tg(s["telegram_chat_id"], wtg) and wok
             stats["weekly"] += 1
             if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
-        if s["id"] in sent: stats["already"] += 1; continue
+        done = sent.get(s["id"])
         mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
         groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []), None)]
         for c in mine:
             label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
             groups.append((label, matches(c, notices), set(c.get("categories") or []), c))
+        if done is not None:
+            groups = [(g[0], [t for t in g[1] if nkey(t) not in done], g[2], g[3]) for g in groups]
+            if not any(g[1] for g in groups): stats["already"] += 1; continue
+        new_keys = {nkey(t) for g in groups for t in g[1]}
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
         alerts = partner_alerts(s, bl, lang)
         for c in mine:
@@ -802,7 +807,8 @@ def main():
                 stats["client_copies"] += 1
         if DRY: continue
         if ok:
-            sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": n})
+            keys = sorted((done or set()) | new_keys)
+            sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
         else:
             stats["failed"] += 1
