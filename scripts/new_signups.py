@@ -36,6 +36,7 @@ def get(path):
 
 def lines(s):
     out = [("Կազմակերպություն / անուն", s.get("company") or "—"),
+           ("Անուն, ազգանուն", s.get("full_name") or ""),
            ("ՀՎՀՀ", (s.get("tin") or "—") + f" ({TIN.get(s.get('tin_status'), s.get('tin_status') or '')})"),
            ("Ռեգիստրում", s.get("registry_name") or ""),
            ("Էլ. փոստ", s.get("email")), ("Հեռախոս", s.get("phone") or "—"),

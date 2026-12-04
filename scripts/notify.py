@@ -84,6 +84,9 @@ T = {
  "h_note": {"hy": "Հաշվարկը նախկին աճուրդների վիճակագրություն է, ոչ թե երաշխիք։", "ru": "Это статистика прошлых аукционов, а не гарантия.", "en": "Statistics from past auctions, not a guarantee."},
  "ask": {"hy": "🤖 Մանրամասն և հարց AI-ին", "ru": "🤖 Подробнее и вопрос ИИ", "en": "🤖 Details and ask AI"},
  "dot": {"hy": "։", "ru": ".", "en": "."},
+ "greet": {"hy": "Հարգելի՜ գործընկեր, կից ուղարկում ենք հայտարարությունների մասին ինֆորմացիան։",
+           "ru": "Уважаемый партнёр! Направляем Вам информацию об объявлениях о закупках.",
+           "en": "Dear partner, please find below the information on procurement notices."},
  "regards": {"hy": "Հարգանքով՝\n{b} թիմ 🩷", "ru": "С уважением,\nкоманда {b} 🩷", "en": "Kind regards,\nThe {b} team 🩷"},
  "n_flag": {"hy": "խտրական նշումով՝ {n}", "ru": "с пометкой о дискриминации: {n}", "en": "flagged: {n}"},
  "kind": {"hy": KIND,
@@ -218,8 +221,8 @@ def regards_html(lang):
 def regards_text(lang): return tr("regards", lang, b=BRAND)
 
 
-def shell(lang, h1, sub, inner, foot):
-    """Common e-mail frame: logo header, white sheet, sign-off, muted footer."""
+def shell(lang, h1, sub, inner, foot, greet=""):
+    """Common e-mail frame: logo header, white sheet (optional greeting first), sign-off, muted footer."""
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>a{{color:#4b3aa8}}</style></head>
 <body style="margin:0;padding:0;background:{BG}">
 <div style="max-width:640px;margin:0 auto;padding:24px 12px;font-family:'Noto Sans Armenian','Noto Sans',Arial,Helvetica,sans-serif;color:{INK};line-height:1.5">
@@ -228,6 +231,7 @@ def shell(lang, h1, sub, inner, foot):
 <td style="vertical-align:middle;font-size:20px;font-weight:800;letter-spacing:-.2px">{e(BRAND[:-2] if BRAND.endswith("AI") else BRAND)}<span style="color:{VIOLET}">{"AI" if BRAND.endswith("AI") else ""}</span></td>
 </tr></table>
 <div style="background:#ffffff;border:1px solid {RULE};border-radius:14px;padding:26px 22px">
+{f'<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:{INK}">{e(greet)}</p>' if greet else ''}
 <h1 style="font-size:22px;line-height:1.3;margin:0 0 6px;color:{INK}">{h1}</h1>
 {f'<p style="margin:0 0 4px;color:{MUTE};font-size:14px">{sub}</p>' if sub else ''}
 {inner}
@@ -504,8 +508,8 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
     sub = e(s.get('company')) + (f' · <span style="color:{RED};font-weight:700">{tr("n_flag", lang, n=flagged)}</span>' if flagged and not watch else "")
     foot = ((e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
             + "<br>" + tr('src', lang, dis=dis) + ((' ' + orig) if orig else ''))
-    body = shell(lang, tr('h1', lang, d=fmt_day(DAY, lang), n=n), sub, remind + ''.join(parts), foot)
-    text = [subject, ""]
+    body = shell(lang, tr('h1', lang, d=fmt_day(DAY, lang), n=n), sub, remind + ''.join(parts), foot, tr("greet", lang))
+    text = [subject, "", tr("greet", lang), ""]
     for r in reminders: text.append(f"{tr('tomorrow', lang)}: {r['subj']} — {r['dl']} {r['url']}")
     for a in alerts: text.append(f"{tr('bl_short', lang)}: " + a)
     for label, items, *_ in groups:
