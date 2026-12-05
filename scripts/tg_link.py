@@ -14,7 +14,7 @@ import requests
 TG = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 SB = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SKEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
-BRAND = os.environ.get("BRAND", "") or "Tender Intelligence"
+BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}", "Prefer": "return=representation"}
 
 
@@ -41,6 +41,10 @@ def say(chat, text):
 def main():
     if not (TG and SB and SKEY):
         print("tg_link: secrets not set - skipped"); return 0
+    me = requests.get(f"https://api.telegram.org/bot{TG}/getMe", timeout=30).json()
+    if not me.get("ok"):   # a wrong or revoked token must fail the run, not pass silently
+        print("tg_link: Telegram rejected the bot token:", me.get("description")); return 1
+    print("tg_link: bot @" + me["result"].get("username", "?"))
     ups = requests.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"timeout": 0}, timeout=60).json().get("result", [])
     last = None
     for u in ups:
