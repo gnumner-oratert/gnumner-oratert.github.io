@@ -636,3 +636,243 @@ grant usage, select on all sequences in schema public to service_role;
 
 -- ---------- make yourself admin (after you sign up on the site) ----------
 -- insert into public.admins (user_id) select id from auth.users where email = 'YOUR@EMAIL';
+-- =====================================================================
+-- v6: notice details page + "ask the notice" (AI answers from the notice text)
+create table if not exists public.notices (
+  key        text primary key,            -- kind:code (or kind:url)
+  day        date not null,
+  kind       text not null default '',
+  code       text not null default '',
+  subj       text not null default '',
+  cust       text not null default '',
+  dl         text not null default '',
+  url        text not null default '',
+  price      bigint,
+  v          text not null default '',
+  note       text not null default '',
+  sum        text not null default '',
+  req        text[] not null default '{}',
+  docs       text[] not null default '{}',
+  traps      text[] not null default '{}',
+  tr         jsonb not null default '{}',
+  hint       jsonb,
+  body       text not null default '',    -- invitation/specification text the assistant answers from
+  created_at timestamptz not null default now()
+);
+create index if not exists notices_day on public.notices (day desc);
+alter table public.notices enable row level security;
+drop policy if exists "active subscribers read notices" on public.notices;
+create policy "active subscribers read notices" on public.notices for select using (public.is_active_subscriber());
+grant select on public.notices to authenticated;
+grant all on public.notices to service_role;
+
+create table if not exists public.ask_log (
+  id         bigserial primary key,
+  user_id    uuid not null,
+  key        text not null default '',
+  q          text not null default '',
+  a          text not null default '',
+  tokens     integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists ask_log_user on public.ask_log (user_id, created_at desc);
+alter table public.ask_log enable row level security;
+drop policy if exists "own questions" on public.ask_log;
+create policy "own questions" on public.ask_log for select using (user_id = auth.uid() or public.is_admin());
+grant select on public.ask_log to authenticated;
+grant all on public.ask_log to service_role;
+grant usage, select on sequence public.ask_log_id_seq to service_role;
+
+-- v7: one reminder per access end date (scripts/expiry.py, the day before the trial or paid period ends)
+alter table public.subscribers add column if not exists expiry_notified date;
+
+
+-- v8: yearly Monitoring plans (watch_y, watch_org_y)
+create or replace function public.is_watch(p_plan text) returns boolean language sql immutable as $$
+  select coalesce(p_plan, '') in ('watch', 'watch_org', 'watch_y', 'watch_org_y') $$;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_tin text := left(regexp_replace(coalesce(m->>'tin', ''), '\D', '', 'g'), 20);
+  v_phone text := left(coalesce(m->>'phone', ''), 40);
+  v_plan text := case when m->>'plan' in ('year', 'consult', 'watch', 'watch_org', 'watch_y', 'watch_org_y') then m->>'plan' else 'month' end;
+  v_dup text := '';
+  v_launch boolean;
+begin
+  if v_tin <> '' and exists (select 1 from public.subscribers where tin = v_tin) then v_dup := 'tin';
+  elsif length(public.norm_phone(v_phone)) = 8 and exists (select 1 from public.subscribers where public.norm_phone(phone) = public.norm_phone(v_phone)) then v_dup := 'phone';
+  elsif exists (select 1 from public.subscribers where public.norm_email(email) = public.norm_email(new.email)) then v_dup := 'email';
+  end if;
+  v_launch := v_dup = '' and (select count(*) from public.subscribers where launch and public.is_watch(plan) = public.is_watch(v_plan)) < 50;
+  insert into public.subscribers (id, email, company, tin, tin_status, phone, categories, kinds, plan, lang, dup_of, trial_until, launch, launch_until)
+  values (
+    new.id, new.email,
+    left(coalesce(m->>'company', ''), 200), v_tin,
+    case when v_tin = '' then 'none' else 'pending' end,       -- Monitoring plans may sign up without a ՀՎՀՀ
+    v_phone,
+    coalesce(array(select jsonb_array_elements_text(m->'categories')), '{}'),
+    coalesce(nullif(array(select jsonb_array_elements_text(m->'kinds')), '{}'), '{gnanshum,bac,achurd}'),
+    v_plan,
+    case when m->>'lang' in ('ru', 'en') then m->>'lang' else 'hy' end,
+    v_dup,
+    case when v_dup = '' then current_date + 7 else current_date - 1 end,   -- a repeat sign-up gets no free trial
+    v_launch,
+    case when v_launch then current_date + 365 end
+  ) on conflict (id) do nothing;
+  return new;
+end $$;
+
+create or replace function public.admin_set_plan(p_subscriber uuid, p_plan text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  if p_plan not in ('month','year','consult','watch','watch_org','watch_y','watch_org_y') then raise exception 'bad plan'; end if;
+  update public.subscribers set plan = p_plan where id = p_subscriber;
+end $$;
+
+create or replace function public.set_cc(p_emails text[])
+returns integer language plpgsql security definer set search_path = public as $$
+declare v text[];
+begin
+  if (select plan from public.subscribers where id = auth.uid()) not in ('watch_org', 'watch_org_y') then raise exception 'organisation plan only'; end if;
+  v := coalesce((select array_agg(distinct lower(trim(x))) from unnest(p_emails) x where trim(x) ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'), '{}');
+  if cardinality(v) > 5 then raise exception 'limit 5 addresses'; end if;
+  update public.subscribers set cc = v where id = auth.uid();
+  return cardinality(v);
+end $$;
+revoke all on function public.admin_set_plan(uuid, text) from anon;
+revoke all on function public.set_cc(text[]) from anon;
+
+-- v9: yearly consultant plan (consult_y); patches the live functions in place
+do $do$
+declare d text;
+begin
+  d := pg_get_functiondef('public.upsert_client(bigint,text,text,text[],text[],text,boolean,text[])'::regprocedure);
+  if position('consult_y' in d) = 0 then execute replace(d, $q$<> 'consult'$q$, $q$not in ('consult', 'consult_y')$q$); end if;
+  d := pg_get_functiondef('public.handle_new_user()'::regprocedure);
+  if position('consult_y' in d) = 0 then execute replace(d, $q$'watch_org_y')$q$, $q$'watch_org_y', 'consult_y')$q$); end if;
+  d := pg_get_functiondef('public.admin_set_plan(uuid,text)'::regprocedure);
+  if position('consult_y' in d) = 0 then execute replace(d, $q$'watch_org_y')$q$, $q$'watch_org_y','consult_y')$q$); end if;
+end $do$;
+
+-- v10: which notices each subscriber already got that day, so a later run sends only new ones
+alter table public.sends add column if not exists keys text[] not null default '{}';
+
+-- v11: site assistant chat log (Edge Function "chat"); admins can read it
+create table if not exists public.chat_log (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  who        text not null,          -- hashed visitor IP, for the daily limit
+  lang       text not null default 'hy',
+  page       text not null default '',
+  q          text not null,
+  a          text not null default '',
+  contact    boolean not null default false,   -- the assistant did not know and showed the e-mail
+  tokens     integer not null default 0
+);
+create index if not exists chat_log_who_idx on public.chat_log (who, created_at);
+alter table public.chat_log enable row level security;
+drop policy if exists "admins read chat" on public.chat_log;
+create policy "admins read chat" on public.chat_log for select to authenticated using (public.is_admin());
+grant select on public.chat_log to authenticated;
+grant select, insert on public.chat_log to service_role;
+
+-- v12: admins get an e-mail/Telegram note for each Contact page message (scripts/contact_notify.py)
+alter table public.contact_messages add column if not exists notified boolean not null default false;
+grant select, update on public.contact_messages to service_role;
+
+-- v13: one account per phone number and ՀՎՀՀ; individuals may sign up without a ՀՎՀՀ
+create or replace function public.signup_taken(p_phone text, p_tin text) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when length(regexp_replace(coalesce(p_tin, ''), '\D', '', 'g')) = 8
+         and exists (select 1 from public.subscribers where tin = regexp_replace(p_tin, '\D', '', 'g')) then 'tin'
+    when length(public.norm_phone(coalesce(p_phone, ''))) = 8
+         and exists (select 1 from public.subscribers where public.norm_phone(phone) = public.norm_phone(p_phone)) then 'phone'
+    else '' end
+$$;
+grant execute on function public.signup_taken(text, text) to anon, authenticated;
+do $$
+declare d text;
+begin
+  d := pg_get_functiondef('public.handle_new_user()'::regprocedure);
+  if position('already used' in d) = 0 then
+    d := replace(d, '  v_launch := v_dup = ''''',
+      '  if v_dup in (''tin'', ''phone'') then raise exception ''phone or tax id already used''; end if;' || chr(10) || '  v_launch := v_dup = ''''');
+    execute d;
+  end if;
+end $$;
+select position('already used' in pg_get_functiondef('public.handle_new_user()'::regprocedure)) > 0 as patched,
+       public.signup_taken('', '') as empty_check;
+
+-- =====================================================================
+-- v14: full name is mandatory at sign-up (contact person for a company)
+-- =====================================================================
+alter table public.subscribers add column if not exists full_name text not null default '';
+create or replace function public.set_subscriber_name() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v text := left(regexp_replace(trim(coalesce(new.raw_user_meta_data->>'full_name', '')), '\s+', ' ', 'g'), 120);
+begin
+  if v <> '' then   -- runs after on_auth_user_created (trigger names fire in alphabetical order)
+    update public.subscribers
+       set full_name = v, company = case when coalesce(company, '') = '' then v else company end
+     where id = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created_name on auth.users;
+create trigger on_auth_user_created_name after insert on auth.users
+  for each row execute function public.set_subscriber_name();
+
+-- =====================================================================
+-- v15: hardening. Anonymous visitors may call only the public functions
+-- (sign-up check, contact form, unsubscribe, seat counters, is_admin/is_active_subscriber which return false for them).
+-- =====================================================================
+do $$ declare r record; begin
+  for r in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in (
+             'admin_contact_done','admin_grant_trial','admin_mark_paid','admin_set_plan','admin_set_status','admin_set_tin_status',
+             'set_my_paused','set_channels','unlink_telegram','set_weekly','set_lang','set_partners','track_notice','untrack_notice',
+             'delete_client','update_my_prefs','set_cc','upsert_client')
+  loop
+    execute format('revoke execute on function %s from public, anon', r.sig);
+    execute format('grant execute on function %s to authenticated, service_role', r.sig);
+  end loop;
+end $$;
+alter function public.norm_phone(text) set search_path = public;
+alter function public.norm_email(text) set search_path = public;
+alter function public.is_watch(text) set search_path = public;
+
+-- ========== v16: instant admin alert on a new sign-up ==========
+-- A new subscribers row asks GitHub to run telegram.yml right away (new_signups.py sends the e-mail/Telegram
+-- message), instead of waiting for the next scheduled run (GitHub runs it roughly hourly).
+-- The GitHub token lives in Supabase Vault under the name 'github_dispatch_token' (fine-grained token,
+-- this repository only, Actions: read and write). Without the secret the trigger does nothing.
+-- pg_net sends the request after the transaction commits and never blocks or fails a sign-up.
+create extension if not exists pg_net with schema extensions;
+
+create or replace function public.dispatch_signup_alert() returns trigger
+language plpgsql security definer set search_path = public, extensions as $$
+declare tok text;
+begin
+  select decrypted_secret into tok from vault.decrypted_secrets where name = 'github_dispatch_token' limit 1;
+  if coalesce(tok, '') <> '' then
+    perform net.http_post(
+      url := 'https://api.github.com/repos/gnumner-oratert/gnumner-oratert.github.io/actions/workflows/telegram.yml/dispatches',
+      body := jsonb_build_object('ref', 'main'),
+      headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Accept', 'application/vnd.github+json',
+                                    'X-GitHub-Api-Version', '2022-11-28', 'User-Agent', 'gnumnerai-supabase',
+                                    'Content-Type', 'application/json'),
+      timeout_milliseconds := 5000);
+  end if;
+  return new;
+exception when others then
+  return new;   -- an alert problem must never stop a sign-up
+end $$;
+revoke all on function public.dispatch_signup_alert() from public, anon, authenticated;
+
+drop trigger if exists on_subscriber_created_alert on public.subscribers;
+create trigger on_subscriber_created_alert after insert on public.subscribers
+  for each row execute function public.dispatch_signup_alert();
