@@ -21,6 +21,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
       MAIL_FROM: ${{ vars.MAIL_FROM }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests

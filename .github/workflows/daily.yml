@@ -83,6 +83,7 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
         run: python3 scripts/classify.py "$DAY" out_g/tenders.json out_b/tenders.json out_a/tenders.json
 
       - name: Blacklist and past prices
