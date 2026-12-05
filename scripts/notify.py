@@ -713,6 +713,7 @@ def main():
     week, w_start, w_end = week_notices() if WEEKLY else ([], None, None)
     os.makedirs("out_mail", exist_ok=True)
     stats = dict(mail=0, telegram=0, client_copies=0, reports=0, weekly=0, empty=0, inactive=0, already=0, failed=0)
+    log = []   # (subscriber, outcome, notices sent, channels) for the admins' daily report
 
     # archive of flagged notices for the account page; all days kept in days.json, so missed days fill in too
     flag_rows = {}
@@ -746,7 +747,7 @@ def main():
 
     for s in subs:
         state = effective(s)
-        if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; continue
+        if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; log.append((s, state, 0, "")); continue
         lang = lang_of(s)
         if WEEKLY and not TEST and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
             mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
@@ -771,7 +772,7 @@ def main():
             groups.append((label, matches(c, notices), set(c.get("categories") or []), c))
         if done is not None:
             groups = [(g[0], [t for t in g[1] if nkey(t) not in done], g[2], g[3]) for g in groups]
-            if not any(g[1] for g in groups): stats["already"] += 1; continue
+            if not any(g[1] for g in groups): stats["already"] += 1; log.append((s, "already", 0, "")); continue
         if TEST: groups = [(g[0], g[1][:10], g[2], g[3]) for g in groups]
         new_keys = {nkey(t) for g in groups for t in g[1]}
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
@@ -794,7 +795,7 @@ def main():
                             sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
 
         r = render(s, state, groups, rem, alerts, sn)
-        if not r: stats["empty"] += 1; continue
+        if not r: stats["empty"] += 1; log.append((s, "empty", 0, "")); continue
         subject, body, text, unsub = r
         if TEST: subject = "[Test] " + subject
         n = sum(len(g[1]) for g in groups)
@@ -819,6 +820,8 @@ def main():
             if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
                               sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
+        chan = ("✉️" if s.get("email_on", True) else "") + ("📲" if s.get("telegram_chat_id") and TG else "")
+        log.append((s, "sent" if ok else "failed", n, chan))
         if DRY or TEST: continue
         if ok:
             keys = sorted((done or set()) | new_keys)
@@ -828,7 +831,61 @@ def main():
             stats["failed"] += 1
         time.sleep(0.3)
     print("notify", DAY, len(notices), "notices", stats)
+    if not (DRY or TEST):
+        try: admin_report(log, stats, notices, subs)
+        except Exception as ex: print("admin report:", ex, file=sys.stderr)   # the report must never fail the run
     return 0
+
+
+def admin_report(log, stats, notices, subs):
+    """One short e-mail + Telegram message to the admins after the morning send: who got an alert and who did not."""
+    admin_ids = {a["user_id"] for a in sb_get("admins?select=user_id")}
+    arec = [s for s in subs if s["id"] in admin_ids]
+    extra = [x.strip() for x in os.environ.get("ADMIN_EMAIL", "").split(",") if x.strip()]
+    emails = extra or sorted({s["email"] for s in arec if s.get("email")})
+    chats = [s["telegram_chat_id"] for s in arec if s.get("telegram_chat_id")]
+    if not (emails or chats): return
+    log = [x for x in log if x[0]["id"] not in admin_ids]   # the admins' own accounts are not customers
+    name = lambda s: (s.get("company") or "").strip() or s.get("email") or "?"
+    by = {}
+    for x in log: by.setdefault(x[1], []).append(x)
+    sent, failed = by.get("sent", []), by.get("failed", [])
+    flagged = sum(1 for t in notices if t.get("v") in ("risk", "warn"))
+    t0, t1 = str(TODAY), str(TODAY + dt.timedelta(days=1))
+    ending = lambda d: [name(s) for s in subs if s["id"] not in admin_ids and s.get("status") != "paused"
+                        and not s.get("paid_until") and (s.get("trial_until") or "") == d]
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=4))).strftime("%H:%M")
+    rows = [("head", f"{BRAND} · {hy_date(str(TODAY))} · ուղարկված է {now}-ին")]
+    rows.append(("ok", f"Ծանուցում ստացել է՝ {len(sent)} բաժանորդ (էլ. փոստ՝ {sum('✉️' in x[3] for x in sent)}, Telegram՝ {sum('📲' in x[3] for x in sent)})"))
+    rows += [("li", f"{name(x[0])} — {x[2]} հայտ. {x[3]}") for x in sent[:30]]
+    dd = dt.date.fromisoformat(DAY[:10])
+    rows.append(("info", f"{MON['hy'][dd.month - 1].capitalize()} {dd.day}-ի հայտարարություններ՝ {len(notices)}, որից խտրական բնութագրով՝ {flagged}"))
+    if by.get("empty"): rows.append(("info", f"Նոր բան չկար իրենց ոլորտներում (չի ուղարկվել)՝ {len(by['empty'])}. " + ", ".join(name(x[0]) for x in by["empty"][:15])))
+    if by.get("already"): rows.append(("info", f"Արդեն ստացել էին այսօր՝ {len(by['already'])}"))
+    off = [(k, by.get(k, [])) for k in ("expired", "paused", "blocked") if by.get(k)]
+    if off:
+        lbl = {"expired": "ժամկետն անցած", "paused": "դադարեցված", "blocked": "ՀՎՀՀ-ն չի գտնվել"}
+        rows.append(("info", "Չեն ստացել՝ " + "; ".join(f"{lbl[k]} {len(v)} ({', '.join(name(x[0]) for x in v[:8])})" for k, v in off)))
+    rows.append(("bad" if failed else "ok", f"Ձախողված առաքում՝ {len(failed)}" + (". " + ", ".join(name(x[0]) for x in failed) if failed else "")))
+    if WEEKLY: rows.append(("info", f"Շաբաթական ամփոփում ուղարկվեց՝ {stats.get('weekly', 0)} բաժանորդի"))
+    if ending(t0): rows.append(("warn", "Փորձաշրջանն ավարտվում է այսօր՝ " + ", ".join(ending(t0))))
+    if ending(t1): rows.append(("warn", "Փորձաշրջանն ավարտվում է վաղը՝ " + ", ".join(ending(t1))))
+    icon = {"head": "📬", "ok": "✅", "bad": "⚠️", "info": "•", "warn": "⏳", "li": "   ·"}
+    warn = "⚠️ " if failed else ""
+    admin_url = f"{SITE}/admin.html"
+    if emails and BREVO:
+        body = ('<div style="font-family:Arial,sans-serif;color:#14213d;max-width:600px;line-height:1.5">'
+                + "".join((f'<h2 style="margin:0 0 12px;font-size:18px">{e(v)}</h2>' if k == "head" else
+                           f'<div style="margin:2px 0 2px 22px;color:#4a5672">{e(v)}</div>' if k == "li" else
+                           f'<p style="margin:6px 0">{icon[k]} {e(v)}</p>') for k, v in rows)
+                + f'<p style="margin-top:14px"><a href="{admin_url}">Բացել ադմին էջը</a></p></div>')
+        text = "\n".join(f"{icon[k]} {v}" for k, v in rows) + f"\n\n{admin_url}"
+        subject = f"{warn}{BRAND}: օրվա հաշվետվություն — {len(sent)} բաժանորդ"
+        for to in emails: send_mail(to, subject, body, text, admin_url)
+    if chats and TG:
+        msg = "\n".join((f"{icon[k]} <b>{e(v)}</b>" if k in ("head", "bad") else f"{icon[k]} {e(v)}") for k, v in rows)[:3900]
+        for c in chats: send_tg(c, [warn + msg if warn else msg])
+    print(f"admin report: {len(sent)} sent, {len(failed)} failed -> {len(emails)} e-mail(s), {len(chats)} chat(s)")
 
 if __name__ == "__main__":
     sys.exit(main())
