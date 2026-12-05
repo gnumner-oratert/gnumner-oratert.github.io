@@ -129,6 +129,7 @@ jobs:
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           SITE_URL: ${{ vars.SITE_URL }}
           BRAND: ${{ vars.BRAND }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}   # daily report to the admins after the morning send
         run: cd scripts && python3 notify.py "$DAY"
 
       - uses: actions/configure-pages@v5
