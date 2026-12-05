@@ -136,7 +136,7 @@ def main():
         print("expiry: nobody ends tomorrow"); return 0
     admins = [a["user_id"] for a in get("admins?select=user_id")]
     rec = get("subscribers?select=email,telegram_chat_id&id=in.(" + ",".join(admins) + ")") if admins else []
-    emails = sorted({r["email"] for r in rec if r.get("email")} | set(EXTRA))
+    emails = sorted(set(EXTRA)) if EXTRA else sorted({r["email"] for r in rec if r.get("email")})   # ADMIN_EMAIL, when set, replaces the admins' login addresses
     chats = [r["telegram_chat_id"] for r in rec if r.get("telegram_chat_id")]
     rows = [(s.get("company") or s["email"], "փորձաշրջան" if tr else "վճարովի", PLAN.get(s.get("plan"), s.get("plan") or ""),
              s.get("email") or "", s.get("phone") or "—", "ուղարկվեց" if ok else "ՉՈՒՂԱՐԿՎԵՑ") for s, tr, ok in due]

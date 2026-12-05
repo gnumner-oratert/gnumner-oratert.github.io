@@ -30,6 +30,9 @@ def tell_admin(msg):
         H = {"apikey": key, "Authorization": f"Bearer {key}"}
         ids = [a["user_id"] for a in requests.get(f"{sb}/rest/v1/admins?select=user_id", headers=H, timeout=30).json()]
         rec = requests.get(f"{sb}/rest/v1/subscribers?select=email,telegram_chat_id&id=in.({','.join(ids)})", headers=H, timeout=30).json() if ids else []
+        extra = [x.strip() for x in os.environ.get("ADMIN_EMAIL", "").split(",") if x.strip()]
+        if extra:   # ADMIN_EMAIL replaces the admins' login addresses for e-mail; Telegram chats stay
+            rec = [{"telegram_chat_id": r.get("telegram_chat_id")} for r in rec] + [{"email": e} for e in extra]
         m = re.match(r"\s*(.*?)\s*<([^>]+)>", frm)
         for r in rec:
             if tg and r.get("telegram_chat_id"):

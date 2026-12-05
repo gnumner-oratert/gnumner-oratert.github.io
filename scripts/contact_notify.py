@@ -42,7 +42,7 @@ def main():
         print("contact_notify: none"); return 0
     admins = [a["user_id"] for a in get("admins?select=user_id")]
     rec = get("subscribers?select=email,telegram_chat_id&id=in.(" + ",".join(admins) + ")") if admins else []
-    emails = sorted({r["email"] for r in rec if r.get("email")} | set(EXTRA))
+    emails = sorted(set(EXTRA)) if EXTRA else sorted({r["email"] for r in rec if r.get("email")})   # ADMIN_EMAIL, when set, replaces the admins' login addresses
     chats = [r["telegram_chat_id"] for r in rec if r.get("telegram_chat_id")]
     m = re.match(r"\s*(.*?)\s*<([^>]+)>", MAIL_FROM)
     sender = {"name": BRAND, "email": m.group(2) if m else MAIL_FROM}
