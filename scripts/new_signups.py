@@ -22,7 +22,7 @@ BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 EXTRA = [x.strip() for x in os.environ.get("ADMIN_EMAIL", "").split(",") if x.strip()]
 H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
 
-PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "consult_y": "Խորհրդատու (տարեկան)", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
+PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "consult_y": "Խորհրդատու (տարեկան)", "consult_pro": "Խորհրդատու PRO", "consult_pro_y": "Խորհրդատու PRO (տարեկան)", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
         "watch_y": "Մոնիտորինգ (անհատ, տարեկան)", "watch_org_y": "Մոնիտորինգ (կազմակերպություն, տարեկան)"}
 TIN = {"pending": "դեռ ստուգվում է", "ok": "գտնվեց ռեգիստրում", "mismatch": "գտնվեց, բայց անունը չի համընկնում",
        "notfound": "ՉԻ ԳՏՆՎԵԼ ռեգիստրում", "manual": "հաստատված է ձեռքով", "none": "նշված չէ"}

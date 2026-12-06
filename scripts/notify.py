@@ -40,6 +40,7 @@ TEST = os.environ.get("TEST_TO", "").strip().lower()
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
 REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
 WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday recap of the previous Sunday..Saturday
+CONSULT = ("consult", "consult_y", "consult_pro", "consult_pro_y")                             # consultant plans: client companies
 WATCH = ("watch", "watch_org", "watch_y", "watch_org_y")                                         # Monitoring plans: flagged notices only, all industries
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
@@ -750,7 +751,7 @@ def main():
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; log.append((s, state, 0, "")); continue
         lang = lang_of(s)
         if WEEKLY and not TEST and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
-            mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
+            mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in CONSULT else []
             wg = [("", matches(s, week, s.get("only_flagged")), set(s.get("categories") or []), None)]
             for c in mine_w:
                 wg.append((c["company"], matches(c, week), set(c.get("categories") or []), c))
@@ -765,7 +766,7 @@ def main():
             stats["weekly"] += 1
             if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
         done = sent.get(s["id"])
-        mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in ("consult", "consult_y") else []
+        mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in CONSULT else []
         groups = [("", matches(s, notices, s.get("only_flagged")), set(s.get("categories") or []), None)]
         for c in mine:
             label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
