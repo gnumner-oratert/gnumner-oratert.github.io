@@ -1,10 +1,10 @@
 name: Private tenders from buyers
 
-# Every 30 minutes (at :12 and :42): confirmation e-mails, file checks (ClamAV, macros),
+# Every 10 minutes: confirmation e-mails, file checks (ClamAV, macros),
 # PDF copies, AI review card for the admin, and e-mails to buyers about the decision.
 on:
   schedule:
-    - cron: "12,42 * * * *"
+    - cron: "2-59/10 * * * *"
   workflow_dispatch:
 
 concurrency:
