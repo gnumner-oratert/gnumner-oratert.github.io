@@ -512,16 +512,25 @@ def private_for(s, clients, privs):
     return [p for p in privs if p["category"] in cats]
 
 
+def ptext(p, lang):
+    """Title and description for this subscriber's language: the AI version the admin chose, otherwise the buyer's own text."""
+    ai = p.get("ai") or {}
+    use = p.get("use_edit")
+    title = (ai.get(f"title_{lang}") if use else "") or p["title"]
+    desc = ((ai.get(f"desc_{lang}") if use else "") or p.get("description") or "").strip()
+    return title, desc
+
+
 def private_html(p, lang):
     files = " · ".join(f'<a href="{e(u)}" style="color:{VIOLET}">{e(n)}</a>' for n, u in p["links"])
-    desc = (p.get("description") or "").strip()
+    title, desc = ptext(p, lang)
     desc = desc if len(desc) <= 600 else desc[:600].rsplit(" ", 1)[0] + "…"
-    ai = (p.get("ai") or {}).get("summary") if lang == "hy" else ""
+    ai = (p.get("ai") or {}).get("summary") if lang == "hy" and not desc else ""
     return f"""<tr><td style="padding:0 0 14px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;border:1px solid {RULE};border-left:4px solid {VIOLET};border-radius:10px">
 <tr><td style="padding:16px 18px">
 <div style="font-size:12px;color:{MUTE}"><span style="display:inline-block;background:{SOFT};color:{VIOLET};font-weight:700;border-radius:99px;padding:2px 9px">🏢 {tr('p_tag', lang)}</span></div>
-<div style="font-size:17px;font-weight:700;line-height:1.35;margin:8px 0 2px">{e(p['title'])}</div>
+<div style="font-size:17px;font-weight:700;line-height:1.35;margin:8px 0 2px">{e(title)}</div>
 <div style="font-size:14px;color:{MUTE};margin-top:4px">{e(p['company'])}</div>
 <div style="font-size:14px;margin-top:10px;padding:8px 12px;background:{BG};border-radius:8px">⏰ {tr('dl', lang)} <b>{fmt_day(p['deadline'], lang)} {p['deadline'][:4]}</b></div>
 {f'<div style="margin-top:6px;font-size:14px;line-height:1.45">{e(ai)}</div>' if ai else ''}
@@ -532,10 +541,11 @@ def private_html(p, lang):
 
 
 def private_tg(p, lang):
-    line = f"🏢 <b>{e(p['title'])}</b>\n🏛 {e(p['company'])}\n⏰ {tr('dl', lang)} <b>{fmt_day(p['deadline'], lang)} {p['deadline'][:4]}</b>"
+    title, desc = ptext(p, lang)
+    line = f"🏢 <b>{e(title)}</b>\n🏛 {e(p['company'])}\n⏰ {tr('dl', lang)} <b>{fmt_day(p['deadline'], lang)} {p['deadline'][:4]}</b>"
     ai = (p.get("ai") or {}).get("summary") if lang == "hy" else ""
-    if ai: line += f"\n\n{e(ai)}"
-    elif p.get("description"): line += "\n\n" + e(p["description"][:400])
+    if desc: line += "\n\n" + e(desc[:500] + ("…" if len(desc) > 500 else ""))
+    elif ai: line += f"\n\n{e(ai)}"
     line += f"\n\n📞 {e(p['contact_name'])} · {e(p['phone'])} · {e(p['email'])}"
     line += "".join(f'\n📄 <a href="{e(u)}">{e(n)}</a>' for n, u in p["links"])
     return line
@@ -609,7 +619,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     if private:
         text += ["", tr("p_head", lang)]
         for p in private:
-            text += [f"- {p['title']} — {p['company']}", f"  {tr('dl', lang)} {p['deadline']}",
+            text += [f"- {ptext(p, lang)[0]} — {p['company']}", f"  {tr('dl', lang)} {p['deadline']}",
                      f"  {tr('p_contact', lang)} {p['contact_name']}, {p['phone']}, {p['email']}", *[f"  {n}: {u}" for n, u in p["links"]], ""]
         text.append(tr("p_note", lang))
     text += ["", regards_text(lang)]

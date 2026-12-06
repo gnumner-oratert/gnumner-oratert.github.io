@@ -115,5 +115,17 @@ P.reports()
 check("report says 37 suppliers", sent and "37" in sent[0][1] and "37" in sent[0][2], sent[:1])
 check("category names loaded (hy)", P.cat("it", "hy") != "it" and P.cat("it", "ru") != "it", (P.cat("it", "hy"), P.cat("it", "ru")))
 
+# ---------------- AI text versions: numbers must not change ----------------
+t = {"title": "40 նոութբուքի ձեռքբերում", "description": "Нужно 40 ноутбуков 15.6, срок 18.12.2026, гарантия 3 года"}
+j = P.guard_texts(t, {"flags": [], "title_hy": "40 նոութբուքի ձեռքբերում", "title_ru": "Закупка 40 ноутбуков", "title_en": "Purchase of 45 laptops",
+                      "desc_hy": "Անհրաժեշտ է 40 նոութբուք 15.6, ժամկետը՝ 18.12.2026, երաշխիք 3 տարի", "desc_ru": "Нужно 40 ноутбуков 15.6, срок 18.12.2026, гарантия 3 года",
+                      "desc_en": "40 laptops 15.6, deadline December 18, 2026, 3-year warranty"})
+check("versions with the same numbers kept", all(k in j for k in ("title_hy", "title_ru", "desc_hy", "desc_ru")), list(j))
+check("changed number (45) dropped", "title_en" not in j)
+check("re-written date dropped", "desc_en" not in j)
+check("admin told what was dropped", any("title_en" in f["text"] and "desc_en" in f["text"] for f in j["flags"]), j["flags"])
+j2 = P.guard_texts({"title": "Սուրճ", "description": ""}, {"flags": [], "desc_hy": "հորինված տեքստ", "title_ru": "Кофе"})
+check("no description invented when the buyer wrote none", "desc_hy" not in j2 and j2.get("title_ru") == "Кофе", j2)
+
 shutil.rmtree(W, ignore_errors=True)
 print("\nFAILURES:", fails); sys.exit(1 if fails else 0)

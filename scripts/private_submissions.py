@@ -130,6 +130,7 @@ T = {
            "ru": "Здравствуйте, {n}!<br><br>К сожалению, мы не можем опубликовать тендер «{t}».",
            "en": "Hello {n},<br><br>Unfortunately we cannot publish the tender “{t}”."},
     "why": {"hy": "Պատճառը՝", "ru": "Причина:", "en": "Reason:"},
+    "text_sent": {"hy": "Մատակարարները կստանան այս տեքստը.", "ru": "Поставщики получат этот текст:", "en": "Suppliers will receive this text:"},
     "no_foot": {"hy": "Կարող եք ուղղել և ուղարկել նորից կամ գրել մեզ՝ պատասխանելով այս նամակին։",
                 "ru": "Вы можете исправить и отправить заново или написать нам, ответив на это письмо.",
                 "en": "You can fix it and send it again, or write to us by replying to this e-mail."},
@@ -182,7 +183,7 @@ def expire():
 
 # ---------------- 2. confirmation e-mail ----------------
 def confirmations():
-    for t in rows("select=id,lang,email,contact_name,title,confirm_token&status=eq.unconfirmed&confirm_sent_at=is.null&limit=50"):
+    for t in rows("select=id,lang,email,contact_name,title,confirm_token&status=eq.unconfirmed&confirm_sent_at=is.null&buyer_id=is.null&limit=50"):
         lang = t["lang"]
         link = f"{page_url(lang)}?confirm={t['confirm_token']}"
         body = tx("confirm", lang, n=e(t["contact_name"]), t=e(t["title"])) + btn(link, tx("confirm_btn", lang)) + \
@@ -340,7 +341,14 @@ Check:
 - is the chosen industry right? Suggest the best id from: CATS.
 - the tax ID check result is given; "notfound" -> red, "mismatch" -> warn.
 
-Answer with the review_card tool:
+Texts for subscribers (the buyer may write in Armenian, Russian or English):
+- title_hy/title_ru/title_en and desc_hy/desc_ru/desc_en: the title and description in each language.
+  In the buyer's own language only fix spelling, punctuation and unclear wording; elsewhere translate.
+- NEVER change, add or drop quantities, numbers, dates, prices, brand or model names, deadlines, requirements or conditions.
+  Keep every number and date written with the same digits as in the original (e.g. keep "18.12.2026", do not write "December 18").
+- If the description is empty, return empty desc_* fields. Do not add information that is not in the form.
+
+Answer with the review_card tool (also fill lang and the title_*/desc_* fields):
 {"summary": "<one or two sentences: what exactly is being bought, quantities>",
  "category": "<id>",
  "deadline_note": "<short note on whether the deadline is realistic>",
@@ -364,7 +372,10 @@ def ai_review(t, texts):
                 "summary": {"type": "string"}, "category": {"type": "string", "enum": CATS}, "deadline_note": {"type": "string"},
                 "flags": {"type": "array", "items": {"type": "object", "required": ["level", "text"], "properties": {
                     "level": {"type": "string", "enum": ["red", "warn", "info"]}, "text": {"type": "string"}}}},
-                "recommendation": {"type": "string", "enum": ["approve", "review", "reject"]}, "reason": {"type": "string"}}}}
+                "recommendation": {"type": "string", "enum": ["approve", "review", "reject"]}, "reason": {"type": "string"},
+                "lang": {"type": "string", "enum": ["hy", "ru", "en", "other"]},
+                "title_hy": {"type": "string"}, "title_ru": {"type": "string"}, "title_en": {"type": "string"},
+                "desc_hy": {"type": "string"}, "desc_ru": {"type": "string"}, "desc_en": {"type": "string"}}}}
     for i in range(3):
         try:
             r = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
@@ -380,10 +391,34 @@ def ai_review(t, texts):
             if j.get("recommendation") not in ("approve", "review", "reject"): j["recommendation"] = "review"
             if j.get("category") not in CATS: j["category"] = t["category"]
             j["flags"] = [f for f in j.get("flags", []) if isinstance(f, dict) and f.get("text")][:10]
-            return j
+            return guard_texts(t, j)
         except Exception as ex:
             err = str(ex)[:150]; print("ai error:", err, file=sys.stderr); time.sleep(5 * (i + 1))
     return {"recommendation": "review", "reason": "AI-ը չպատասխանեց. ստուգեք ձեռքով", "flags": [], "error": err}
+
+
+NUM = re.compile(r"\d+")
+
+
+def guard_texts(t, j):
+    """Keep an AI title/description only if it has exactly the same numbers as the buyer's original;
+    a version that lost or changed a number is dropped (the original is then used) and the admin is told."""
+    pairs = (("title", t.get("title", "")), ("desc", t.get("description", "")))
+    dropped = []
+    for key, orig in pairs:
+        want = set(NUM.findall(orig or ""))
+        for lang in ("hy", "ru", "en"):
+            k = f"{key}_{lang}"
+            v = (j.get(k) or "").strip()
+            if not v: j.pop(k, None); continue
+            if key == "desc" and not (orig or "").strip(): j.pop(k, None); continue
+            if set(NUM.findall(v)) != want:
+                j.pop(k, None); dropped.append(k)
+            else:
+                j[k] = v[:6000]
+    if dropped:
+        j.setdefault("flags", []).append({"level": "info", "text": "AI-ի տեքստերից որոշները հանվեցին, որովհետև թվերը չէին համընկնում բնօրինակի հետ՝ " + ", ".join(dropped)})
+    return j
 
 
 def tin_check(tin, company):
@@ -432,7 +467,10 @@ def check_one(t):
                 upload(path, open(out, "rb").read())
                 pdfs.append({"path": path, "name": os.path.splitext(f["name"].split("-", 1)[-1])[0] + ".pdf"})
                 texts.append((f["name"], pdf_text(out)))
-        tin_status, reg = tin_check(t["tin"], t["company"])
+        if t.get("tin_status") in ("ok", "mismatch", "notfound"):   # already checked for this buyer
+            tin_status, reg = t["tin_status"], t.get("registry_name", "")
+        else:
+            tin_status, reg = tin_check(t["tin"], t["company"])
         t.update(tin_status=tin_status, registry_name=reg)
         ai = ai_review(t, texts) if not danger else {"recommendation": "reject", "reason": "Վտանգավոր ֆայլ", "flags": []}
         patch(t["id"], {"status": "blocked" if danger else "review", "scan": {"ok": not danger, "problems": problems, "clamav": report},
@@ -465,7 +503,12 @@ def decisions():
     for t in rows("select=*&status=in.(approved,rejected,blocked)&decided_at=not.is.null&customer_notified_at=is.null&limit=50"):
         lang, n, title = t["lang"], t["contact_name"], t["title"]
         if t["status"] == "approved":
+            ai = t.get("ai") or {}
+            sent_t = (ai.get(f"title_{lang}") if t.get("use_edit") else "") or title
+            sent_d = (ai.get(f"desc_{lang}") if t.get("use_edit") else "") or t.get("description", "")
             body = tx("ok", lang, n=e(n), t=e(title), c=e(cat(t["category"], lang)))
+            body += (f'<div style="margin:16px 0;padding:12px 14px;background:#f2f5f8;border-radius:8px"><b>{e(tx("text_sent", lang))}</b><br>'
+                     f'<b>{e(sent_t)}</b>' + (f'<br><span style="white-space:pre-wrap">{e(sent_d)}</span>' if sent_d else "") + "</div>")
             ok = send_mail(t["email"], tx("ok_subj", lang), body, re.sub(r"<[^>]+>", "", body.replace("<br>", "\n")))
         else:
             reason = t.get("reject_reason") or (tx("blocked", lang) if t["status"] == "blocked" else "")
@@ -484,6 +527,21 @@ def reports():
             patch(t["id"], {"report_sent_at": NOW.isoformat()})
 
 
+def buyers():
+    """New buyer accounts: check the ՀՎՀՀ in e-register and tell the admins once."""
+    r = requests.get(f"{SB}/rest/v1/buyers?select=*&or=(tin_status.eq.pending,admin_notified_at.is.null)&limit=20", headers=H(), timeout=30)
+    if not r.ok: return
+    for b in r.json():
+        st, reg = (b["tin_status"], b.get("registry_name", "")) if b["tin_status"] != "pending" else tin_check(b["tin"], b["company"])
+        upd = {"tin_status": st, "registry_name": reg}
+        if st != "pending": upd["tin_checked_at"] = NOW.isoformat()
+        if not b.get("admin_notified_at") and st != "pending":
+            tinl = {"ok": "✓ ռեգիստրում", "mismatch": f"≠ ռեգիստրում այլ անուն՝ {reg}", "notfound": "✗ ռեգիստրում չգտնվեց"}[st]
+            tell_admin(f"🏢 Նոր պատվիրատու՝ {b['company']} (ՀՎՀՀ {b['tin']}, {tinl})\n{b['contact_name']} · {b['phone']} · {b['email']}\n{SITE}/admin.html#private")
+            upd["admin_notified_at"] = NOW.isoformat()
+        requests.patch(f"{SB}/rest/v1/buyers?id=eq.{b['id']}", headers=H({"Content-Type": "application/json"}), data=json.dumps(upd), timeout=30)
+
+
 def main():
     if not (SB and SKEY):
         print("private_submissions: secrets not set - skipped"); return 0
@@ -493,7 +551,7 @@ def main():
         print("private_tenders table missing? run supabase/v7-private-tenders.sql:", ex); return 0
     if "--need" in sys.argv:
         print("heavy" if rows("select=id&status=eq.checking&limit=1") else "light"); return 0
-    for step in (expire, confirmations, checks, decisions, reports):
+    for step in (expire, confirmations, buyers, checks, decisions, reports):
         try:
             step()
         except Exception as ex:
