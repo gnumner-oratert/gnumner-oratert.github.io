@@ -876,3 +876,34 @@ revoke all on function public.dispatch_signup_alert() from public, anon, authent
 drop trigger if exists on_subscriber_created_alert on public.subscribers;
 create trigger on_subscriber_created_alert after insert on public.subscribers
   for each row execute function public.dispatch_signup_alert();
+
+-- ========== v17: «Խորհրդատու» up to 6 clients, new «Խորհրդատու PRO» (consult_pro / consult_pro_y) up to 15 ==========
+-- subscribers.client_limit overrides the plan's limit for one account (e.g. accounts that signed up when the limit was 15).
+alter table public.subscribers add column if not exists client_limit integer;
+
+create or replace function public.client_limit(p_id uuid) returns integer
+language sql stable security definer set search_path = public as $$
+  select coalesce(client_limit, case when plan in ('consult_pro', 'consult_pro_y') then 15
+                                     when plan in ('consult', 'consult_y') then 6 else 0 end)
+  from public.subscribers where id = p_id
+$$;
+revoke all on function public.client_limit(uuid) from public, anon;
+grant execute on function public.client_limit(uuid) to authenticated, service_role;
+
+do $do$
+declare d text;
+begin
+  d := pg_get_functiondef('public.upsert_client(bigint,text,text,text[],text[],text,boolean,text[])'::regprocedure);
+  if position('consult_pro' in d) = 0 then
+    d := replace(d, $q$not in ('consult', 'consult_y')$q$, $q$not in ('consult', 'consult_y', 'consult_pro', 'consult_pro_y')$q$);
+    d := replace(d, $q$>= 15 then raise exception 'client limit reached'$q$, $q$>= public.client_limit(auth.uid()) then raise exception 'client limit reached'$q$);
+    execute d;
+  end if;
+  d := pg_get_functiondef('public.handle_new_user()'::regprocedure);
+  if position('consult_pro' in d) = 0 then execute replace(d, $q$'watch_org_y', 'consult_y')$q$, $q$'watch_org_y', 'consult_y', 'consult_pro', 'consult_pro_y')$q$); end if;
+  d := pg_get_functiondef('public.admin_set_plan(uuid,text)'::regprocedure);
+  if position('consult_pro' in d) = 0 then execute replace(d, $q$'watch_org_y','consult_y')$q$, $q$'watch_org_y','consult_y','consult_pro','consult_pro_y')$q$); end if;
+end $do$;
+
+-- the owner's test consultant account keeps the old 15-client limit
+update public.subscribers set client_limit = 15 where email = 'smbatyan.gevorg15@gmail.com' and client_limit is null;
