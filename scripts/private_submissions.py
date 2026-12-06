@@ -346,8 +346,11 @@ Texts for subscribers (the buyer may write in Armenian, Russian or English):
   In the buyer's own language only fix spelling, punctuation and unclear wording; elsewhere translate.
 - Armenian or Russian typed in Latin letters (translit, e.g. "notbuk 20 hat", "noutbuk 20 sht") counts as that language:
   set lang to "hy"/"ru", write title_hy/desc_hy (or title_ru/desc_ru) in the proper script with correct spelling
-  ("Նոութբուք, 20 հատ"), translate into the other two, and add an info flag "Տեքստը գրված էր լատինատառ, ընտրեք AI-ի տարբերակը".
+  (title "notbuk" -> "Նոութբուք", description "20 hat" -> "20 հատ"), translate into the other two, and add an info flag
+  "Տեքստը գրված էր լատինատառ, ընտրեք AI-ի տարբերակը".
 - Start titles with a capital letter and write them as a clear, short purchase name.
+- title_* comes ONLY from the buyer's title and desc_* ONLY from the buyer's description: never move numbers or details
+  between them and never take anything from the documents (a title without numbers stays without numbers).
 - NEVER change, add or drop quantities, numbers, dates, prices, brand or model names, deadlines, requirements or conditions.
   Keep every number and date written with the same digits as in the original (e.g. keep "18.12.2026", do not write "December 18").
 - If the description is empty, return empty desc_* fields. Do not add information that is not in the form.
