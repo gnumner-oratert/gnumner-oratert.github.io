@@ -85,6 +85,18 @@ T = {
  "h_note": {"hy": "Հաշվարկը նախկին աճուրդների վիճակագրություն է, ոչ թե երաշխիք։", "ru": "Это статистика прошлых аукционов, а не гарантия.", "en": "Statistics from past auctions, not a guarantee."},
  "ask": {"hy": "🤖 Մանրամասն և հարց AI-ին", "ru": "🤖 Подробнее и вопрос ИИ", "en": "🤖 Details and ask AI"},
  "dot": {"hy": "։", "ru": ".", "en": "."},
+ "q_subj": {"hy": "{b}. այսօր ձեր ոլորտներում նոր հայտարարություն չկա", "ru": "{b}: сегодня в ваших отраслях новых объявлений нет",
+            "en": "{b}: no new notices in your industries today"},
+ "q_h1": {"hy": "Այսօր նոր հայտարարություն չկա", "ru": "Сегодня новых объявлений нет", "en": "No new notices today"},
+ "q_body": {"hy": "Նախորդ օրը ({d}) ձեր ընտրած ոլորտներում նոր գնումներ չեն հրապարակվել։ Համակարգն աշխատում է. վաղը առավոտյան նորից կստուգենք և կուղարկենք նորերը, եթե լինեն։",
+            "ru": "За прошлый день ({d}) в выбранных вами отраслях новых закупок не опубликовано. Система работает: завтра утром мы снова проверим и пришлём новые, если они появятся.",
+            "en": "No new procurements were published in your industries on the previous day ({d}). Everything is working: we will check again tomorrow morning and send any new ones."},
+ "q_tip": {"hy": "Ցանկանո՞ւմ եք ավելի շատ հայտարարություններ ստանալ. ավելացրեք ոլորտներ <a href=\"{acc}\">ձեր էջում</a>։",
+           "ru": "Хотите получать больше объявлений? Добавьте отрасли <a href=\"{acc}\">в личном кабинете</a>.",
+           "en": "Want more notices? Add industries <a href=\"{acc}\">in your account</a>."},
+ "q_note": {"hy": "Այս կարճ նամակը գալիս է միայն փորձաշրջանի ընթացքում, որ իմանաք՝ ամեն ինչ աշխատում է։",
+            "ru": "Это короткое письмо приходит только во время пробного периода, чтобы вы знали, что всё работает.",
+            "en": "This short note is sent only during the trial, so you know everything is working."},
  "greet": {"hy": "Հարգելի՜ գործընկեր, կից ուղարկում ենք հայտարարությունների մասին ինֆորմացիան։",
            "ru": "Уважаемый партнёр! Направляем Вам информацию об объявлениях о закупках.",
            "en": "Dear partner, please find below the information on procurement notices."},
@@ -763,7 +775,7 @@ def main():
             if s.get("telegram_chat_id"):
                 if DRY: open(os.path.join("out_mail", f"{s['id']}.weekly.tg.txt"), "w", encoding="utf8").write("\n---\n".join(wtg))
                 elif TG: wok = send_tg(s["telegram_chat_id"], wtg) and wok
-            stats["weekly"] += 1
+            stats["weekly"] += 1; s["_weekly"] = True
             if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
         done = sent.get(s["id"])
         mine = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in CONSULT else []
@@ -796,7 +808,25 @@ def main():
                             sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
 
         r = render(s, state, groups, rem, alerts, sn)
-        if not r: stats["empty"] += 1; log.append((s, "empty", 0, "")); continue
+        if not r:
+            stats["empty"] += 1; log.append((s, "empty", 0, ""))
+            # trial users get a short "nothing today" note so a quiet day does not look like a broken service
+            # (not on Sundays when the weekly summary already went out, and not in test runs)
+            if state == "trial" and not s.get("_weekly") and not TEST:
+                acc = f"{site(lang)}/account.html"
+                tip = "" if s.get("plan") in WATCH else f'<p style="margin:12px 0 0">{tr("q_tip", lang, acc=acc)}</p>'
+                qb = shell(lang, tr("q_h1", lang), e(s.get("company") or ""),
+                           f'<p style="margin:0">{tr("q_body", lang, d=fmt_day(DAY, lang))}</p>' + tip,
+                           tr("q_note", lang))
+                qt = "\n\n".join([tr("q_h1", lang), tr("q_body", lang, d=fmt_day(DAY, lang)), tr("q_note", lang), acc])
+                qok = True
+                if s.get("email_on", True):
+                    qok = deliver(s["email"], tr("q_subj", lang, b=BRAND), qb, qt, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.quiet")
+                if s.get("telegram_chat_id") and TG and not DRY:
+                    qok = send_tg(s["telegram_chat_id"], [f"<b>{e(tr('q_h1', lang))}</b>\n{e(tr('q_body', lang, d=fmt_day(DAY, lang)))}"]) and qok
+                stats["quiet"] = stats.get("quiet", 0) + 1
+                log[-1] = (s, "quiet", 0, "")
+            continue
         subject, body, text, unsub = r
         if TEST: subject = "[Test] " + subject
         n = sum(len(g[1]) for g in groups)
@@ -862,6 +892,7 @@ def admin_report(log, stats, notices, subs):
     dd = dt.date.fromisoformat(DAY[:10])
     rows.append(("info", f"{MON['hy'][dd.month - 1].capitalize()} {dd.day}-ի հայտարարություններ՝ {len(notices)}, որից խտրական բնութագրով՝ {flagged}"))
     if by.get("empty"): rows.append(("info", f"Նոր բան չկար իրենց ոլորտներում (չի ուղարկվել)՝ {len(by['empty'])}. " + ", ".join(name(x[0]) for x in by["empty"][:15])))
+    if by.get("quiet"): rows.append(("info", f"Նոր բան չկար, ստացել են «այսօր նոր հայտարարություն չկա» նամակ (փորձաշրջան)՝ {len(by['quiet'])}. " + ", ".join(name(x[0]) for x in by["quiet"][:15])))
     if by.get("already"): rows.append(("info", f"Արդեն ստացել էին այսօր՝ {len(by['already'])}"))
     off = [(k, by.get(k, [])) for k in ("expired", "paused", "blocked") if by.get(k)]
     if off:
