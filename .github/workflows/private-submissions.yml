@@ -1,0 +1,46 @@
+name: Private tenders from buyers
+
+# Every 30 minutes (at :12 and :42): confirmation e-mails, file checks (ClamAV, macros),
+# PDF copies, AI review card for the admin, and e-mails to buyers about the decision.
+on:
+  schedule:
+    - cron: "12,42 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: private-submissions
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      BRAND: ${{ vars.BRAND }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests olefile pypdf reportlab
+      - name: Anything to check?
+        id: need
+        run: echo "mode=$(python3 scripts/private_submissions.py --need | tail -n1)" >> "$GITHUB_OUTPUT"
+      # the heavy tools are installed only when confirmed submissions are waiting
+      - name: Install ClamAV, LibreOffice, Ghostscript
+        if: steps.need.outputs.mode == 'heavy'
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clamav clamav-freshclam libreoffice-writer libreoffice-calc ghostscript poppler-utils fonts-noto-core && break
+            echo "apt attempt $i failed"; sleep 20
+          done
+          sudo systemctl stop clamav-freshclam || true
+          for i in 1 2 3; do sudo freshclam --quiet && break; echo "freshclam attempt $i failed"; sleep 30; done
+      - name: Process
+        run: python3 scripts/private_submissions.py
