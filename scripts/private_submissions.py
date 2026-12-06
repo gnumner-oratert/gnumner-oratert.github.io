@@ -310,8 +310,7 @@ def brand_pdf(path):
             c.drawString(x, y + 0.5, label)
             c.save()
             marks[key] = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
-        page.merge_page(marks[key])
-        writer.add_page(page)
+        writer.add_page(page).merge_page(marks[key])   # merge on the writer's copy (pypdf refuses to change reader pages)
     with open(path, "wb") as f:
         writer.write(f)
     return True
@@ -341,7 +340,7 @@ Check:
 - is the chosen industry right? Suggest the best id from: CATS.
 - the tax ID check result is given; "notfound" -> red, "mismatch" -> warn.
 
-Return ONLY JSON:
+Answer with the review_card tool:
 {"summary": "<one or two sentences: what exactly is being bought, quantities>",
  "category": "<id>",
  "deadline_note": "<short note on whether the deadline is realistic>",
@@ -360,15 +359,24 @@ def ai_review(t, texts):
             "description": t.get("description", "")[:4000],
             "documents": [{"name": n, "text": x[:6000]} for n, x in texts][:5]}
     err = ""
+    tool = {"name": "review_card", "description": "Return the review card for the admin.",
+            "input_schema": {"type": "object", "required": ["summary", "category", "flags", "recommendation", "reason"], "properties": {
+                "summary": {"type": "string"}, "category": {"type": "string", "enum": CATS}, "deadline_note": {"type": "string"},
+                "flags": {"type": "array", "items": {"type": "object", "required": ["level", "text"], "properties": {
+                    "level": {"type": "string", "enum": ["red", "warn", "info"]}, "text": {"type": "string"}}}},
+                "recommendation": {"type": "string", "enum": ["approve", "review", "reject"]}, "reason": {"type": "string"}}}}
     for i in range(3):
         try:
             r = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
                 "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json={"model": MODEL, "max_tokens": 1500, "system": PROMPT,
+                json={"model": MODEL, "max_tokens": 2000, "system": PROMPT, "tools": [tool],
+                      "tool_choice": {"type": "tool", "name": "review_card"},
                       "messages": [{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]})
             r.raise_for_status()
-            txt = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
-            j = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
+            j = next((b.get("input") for b in r.json().get("content", []) if b.get("type") == "tool_use"), None)
+            if not isinstance(j, dict):   # fallback: JSON written as text
+                txt = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
+                j = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
             if j.get("recommendation") not in ("approve", "review", "reject"): j["recommendation"] = "review"
             if j.get("category") not in CATS: j["category"] = t["category"]
             j["flags"] = [f for f in j.get("flags", []) if isinstance(f, dict) and f.get("text")][:10]
