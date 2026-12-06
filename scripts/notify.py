@@ -72,6 +72,14 @@ CAT = {   # category names for ru/en (hy comes from categories.NAMES)
            "agro": "Agriculture and landscaping", "other": "Other (unclassified)"},
 }
 T = {
+ "p_head": {"hy": "🏢 Մասնավոր մրցույթներ", "ru": "🏢 Частные тендеры", "en": "🏢 Private tenders"},
+ "p_tag": {"hy": "Մասնավոր", "ru": "Частный", "en": "Private"},
+ "p_contact": {"hy": "Կոնտակտ՝", "ru": "Контакт:", "en": "Contact:"},
+ "p_files": {"hy": "Ֆայլեր (PDF)՝", "ru": "Файлы (PDF):", "en": "Files (PDF):"},
+ "p_note": {"hy": "Մասնավոր մրցույթները «Գնումների մասին» օրենքով չեն կարգավորվում. պայմանները և ընտրությունը որոշում է պատվիրատուն։ Հայտը ներկայացրեք ուղիղ նրան։",
+            "ru": "Частные тендеры не регулируются законом «О закупках»: условия и выбор определяет заказчик. Заявку подавайте напрямую ему.",
+            "en": "Private tenders are not governed by the procurement law: the buyer sets the terms and chooses. Bid directly to the buyer."},
+ "p_n": {"hy": "{n} մասնավոր", "ru": "частных: {n}", "en": "{n} private"},
  "price": {"hy": "Նախահաշվային գին՝", "ru": "Сметная стоимость:", "en": "Estimated price:"},
  "docs": {"hy": "📋 Պատրաստել՝", "ru": "📋 Подготовить:", "en": "📋 Prepare:"},
  "traps": {"hy": "⚠️ Ուշադրություն՝", "ru": "⚠️ Обратите внимание:", "en": "⚠️ Watch out:"},
@@ -326,7 +334,7 @@ def load():
     if LOCAL:
         d = json.load(open(LOCAL, encoding="utf8"))
         if isinstance(d, list): d = {"subscribers": d}
-        return d["subscribers"], d.get("clients", []), d.get("tracked", []), set()
+        return d["subscribers"], d.get("clients", []), d.get("tracked", []), {}
     subs = sb_get("subscribers?select=*")
     clients = sb_get("clients?select=*")
     tomorrow = str(TODAY + dt.timedelta(days=1))
@@ -472,7 +480,68 @@ def section(title, inner):
     return (f'<h2 style="font-size:16px;margin:26px 0 12px;padding-left:10px;border-left:4px solid {VIOLET};color:{INK}">{e(title)}</h2>{inner}')
 
 
-def render(s, state, groups, reminders, alerts, soon, copy_by=None):
+# ---------- private tenders posted by buyers (post-tender.html, approved by an admin) ----------
+def signed_url(path, until):
+    """Link to a PDF copy in the private bucket, valid until a week after the deadline."""
+    secs = max(86400, int((dt.datetime.fromisoformat(until) + dt.timedelta(days=7) - dt.datetime.now()).total_seconds()))
+    r = requests.post(f"{SB}/storage/v1/object/sign/private-tenders/{path}", timeout=60, json={"expiresIn": secs}, headers=H())
+    r.raise_for_status()
+    return f"{SB}/storage/v1{r.json()['signedURL']}"
+
+
+def load_private():
+    if LOCAL or not (SB and SKEY): return []
+    try:
+        rows = sb_get(f"private_tenders?select=*&status=eq.approved&alert_day=is.null&deadline=gte.{TODAY}&order=deadline.asc")
+    except Exception as ex:
+        print("private tenders:", ex, file=sys.stderr); return []
+    for p in rows:
+        p["key"] = f"private:{p['id']}"
+        p["links"] = []
+        for f in p.get("pdfs") or []:
+            try: p["links"].append((f["name"], signed_url(f["path"], p["deadline"])))
+            except Exception as ex: print("private pdf link:", ex, file=sys.stderr)
+    return rows
+
+
+def private_for(s, clients, privs):
+    """Approved private tenders in the subscriber's (or their clients') industries; not for Monitoring plans or who turned them off."""
+    if not privs or s.get("plan") in WATCH or s.get("only_flagged") or s.get("private_on") is False: return []
+    cats = set(s.get("categories") or [])
+    for c in clients: cats |= set(c.get("categories") or [])
+    return [p for p in privs if p["category"] in cats]
+
+
+def private_html(p, lang):
+    files = " · ".join(f'<a href="{e(u)}" style="color:{VIOLET}">{e(n)}</a>' for n, u in p["links"])
+    desc = (p.get("description") or "").strip()
+    desc = desc if len(desc) <= 600 else desc[:600].rsplit(" ", 1)[0] + "…"
+    ai = (p.get("ai") or {}).get("summary") if lang == "hy" else ""
+    return f"""<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;border:1px solid {RULE};border-left:4px solid {VIOLET};border-radius:10px">
+<tr><td style="padding:16px 18px">
+<div style="font-size:12px;color:{MUTE}"><span style="display:inline-block;background:{SOFT};color:{VIOLET};font-weight:700;border-radius:99px;padding:2px 9px">🏢 {tr('p_tag', lang)}</span></div>
+<div style="font-size:17px;font-weight:700;line-height:1.35;margin:8px 0 2px">{e(p['title'])}</div>
+<div style="font-size:14px;color:{MUTE};margin-top:4px">{e(p['company'])}</div>
+<div style="font-size:14px;margin-top:10px;padding:8px 12px;background:{BG};border-radius:8px">⏰ {tr('dl', lang)} <b>{fmt_day(p['deadline'], lang)} {p['deadline'][:4]}</b></div>
+{f'<div style="margin-top:6px;font-size:14px;line-height:1.45">{e(ai)}</div>' if ai else ''}
+{f'<div style="margin-top:6px;font-size:14px;line-height:1.45;white-space:pre-wrap">{e(desc)}</div>' if desc else ''}
+<div style="margin-top:8px;font-size:14px">{tr('p_contact', lang)} {e(p['contact_name'])} · <a href="tel:{e(re.sub(r'[^0-9+]', '', p['phone']))}" style="color:{INK}">{e(p['phone'])}</a> · <a href="mailto:{e(p['email'])}" style="color:{INK}">{e(p['email'])}</a></div>
+{f'<div style="margin-top:6px;font-size:14px">{tr("p_files", lang)} {files}</div>' if files else ''}
+</td></tr></table></td></tr>"""
+
+
+def private_tg(p, lang):
+    line = f"🏢 <b>{e(p['title'])}</b>\n🏛 {e(p['company'])}\n⏰ {tr('dl', lang)} <b>{fmt_day(p['deadline'], lang)} {p['deadline'][:4]}</b>"
+    ai = (p.get("ai") or {}).get("summary") if lang == "hy" else ""
+    if ai: line += f"\n\n{e(ai)}"
+    elif p.get("description"): line += "\n\n" + e(p["description"][:400])
+    line += f"\n\n📞 {e(p['contact_name'])} · {e(p['phone'])} · {e(p['email'])}"
+    line += "".join(f'\n📄 <a href="{e(u)}">{e(n)}</a>' for n, u in p["links"])
+    return line
+
+
+def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     """groups: [(label or '', items, categories of that profile, client row or None)].
     copy_by: consultant's company name when this is the copy sent to the client itself."""
     lang = lang_of(s)
@@ -495,6 +564,12 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
         parts.append(section(f"{label} ({len(items)})" if label else f"{tr('w_new' if watch else 'new', lang)} ({len(items)})",
                              f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>'))
     if n: subj_bits.insert(0, tr("n_new", lang, n=n))
+    if private:
+        rows = "".join(private_html(p, lang) for p in private)
+        parts.append(section(f"{tr('p_head', lang)} ({len(private)})",
+                             f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>'
+                             f'<p style="margin:0 0 6px;font-size:12px;color:{MUTE}">{tr("p_note", lang)}</p>'))
+        subj_bits.insert(1 if n else 0, tr("p_n", lang, n=len(private)))
     if soon:
         rows = "".join(f'<li style="margin:4px 0"><b>{e(x["name"][:80])}</b> — {e(x["buyer"])}. {tr("soon_last", lang)} {fmt_day(x["last"], lang)} '
                        f'{x["last"][:4]}, {amd(x.get("price"), lang)}{(", " + tr("winner", lang) + " " + e(x["win"])) if x.get("win") else ""}</li>' for x in soon)
@@ -531,12 +606,18 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None):
             text += [f"- {t.get('subj')} — {t.get('cust')}",
                      f"  {tr('kind', lang).get(t.get('kind'), '')} {t.get('code')}, {tr('dl', lang)} {t.get('dl') or '—'}",
                      *([f"  {summary(t, lang)}"] if summary(t, lang) else []), f"  {t.get('url')}", ""]
+    if private:
+        text += ["", tr("p_head", lang)]
+        for p in private:
+            text += [f"- {p['title']} — {p['company']}", f"  {tr('dl', lang)} {p['deadline']}",
+                     f"  {tr('p_contact', lang)} {p['contact_name']}, {p['phone']}, {p['email']}", *[f"  {n}: {u}" for n, u in p["links"]], ""]
+        text.append(tr("p_note", lang))
     text += ["", regards_text(lang)]
     text += ["", tr('copy_foot', lang, c=copy_by, b=BRAND)] if copy_by else ["", f"{tr('acc_t', lang)} {acc}", f"{tr('unsub_t', lang)} {unsub}"]
     return subject, body, "\n".join(text), unsub
 
 
-def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False):
+def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, private=()):
     blocks = []
     if reminders:
         blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
@@ -562,6 +643,10 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False):
             line += f'\n\n<a href="{e(notice_link(t, lang))}">{tr("ask", lang)}</a>'
             if not watch: line += f'\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
             blocks.append(line)
+    if private:
+        blocks.append(f"<b>{tr('p_head', lang)}</b>")
+        blocks += [private_tg(p, lang) for p in private]
+        blocks[-1] += f"\n\n<i>{e(tr('p_note', lang))}</i>"
     if soon:
         blocks.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
     n = sum(len(g[1]) for g in groups)
@@ -722,6 +807,8 @@ def main():
         sent, tracked = {}, []
         print("TEST send to", len(subs), "subscriber(s)")
     bl, soon = public_json("blacklist.json"), public_json("soon.json")
+    privs = load_private()
+    p_sent = {p["id"]: 0 for p in privs}   # private tender -> subscribers it reached
     month, month_start = month_notices() if REPORT_DAY else ([], None)
     week, w_start, w_end = week_notices() if WEEKLY else ([], None, None)
     os.makedirs("out_mail", exist_ok=True)
@@ -783,11 +870,13 @@ def main():
         for c in mine:
             label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
             groups.append((label, matches(c, notices), set(c.get("categories") or []), c))
+        mine_p = private_for(s, mine, privs)
         if done is not None:
             groups = [(g[0], [t for t in g[1] if nkey(t) not in done], g[2], g[3]) for g in groups]
-            if not any(g[1] for g in groups): stats["already"] += 1; log.append((s, "already", 0, "")); continue
+            mine_p = [p for p in mine_p if p["key"] not in done]
+            if not any(g[1] for g in groups) and not mine_p: stats["already"] += 1; log.append((s, "already", 0, "")); continue
         if TEST: groups = [(g[0], g[1][:10], g[2], g[3]) for g in groups]
-        new_keys = {nkey(t) for g in groups for t in g[1]}
+        new_keys = {nkey(t) for g in groups for t in g[1]} | {p["key"] for p in mine_p}
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
         alerts = partner_alerts(s, bl, lang)
         for c in mine:
@@ -807,7 +896,7 @@ def main():
                     deliver(c["email"], subj, body, text, f"mailto:{s['email']}?subject=unsubscribe", f"{s['id']}.report.{c['id']}",
                             sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
 
-        r = render(s, state, groups, rem, alerts, sn)
+        r = render(s, state, groups, rem, alerts, sn, private=mine_p)
         if not r:
             stats["empty"] += 1; log.append((s, "empty", 0, ""))
             # trial users get a short "nothing today" note so a quiet day does not look like a broken service
@@ -836,7 +925,7 @@ def main():
                 ok = deliver(to, subject, body, text, unsub, f"{s['id']}{'.cc' + str(i) if i else ''}") and ok
             stats["mail"] += ok
         if s.get("telegram_chat_id"):
-            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH)
+            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p)
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
             if DRY:
@@ -855,6 +944,7 @@ def main():
         log.append((s, "sent" if ok else "failed", n, chan))
         if DRY or TEST: continue
         if ok:
+            for p in mine_p: p_sent[p["id"]] += 1
             keys = sorted((done or set()) | new_keys)
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
@@ -862,6 +952,11 @@ def main():
             stats["failed"] += 1
         time.sleep(0.3)
     print("notify", DAY, len(notices), "notices", stats)
+    if privs and not (DRY or TEST):
+        for pid, k in p_sent.items():   # private_submissions.py then tells the buyer how many suppliers got it
+            try: sb_patch(f"private_tenders?id=eq.{pid}", {"alert_day": DAY, "sent_count": k})
+            except Exception as ex: print("private tender sent count:", ex, file=sys.stderr)
+        stats["private"] = {p["title"][:40]: p_sent[p["id"]] for p in privs}
     if not (DRY or TEST):
         try: admin_report(log, stats, notices, subs)
         except Exception as ex: print("admin report:", ex, file=sys.stderr)   # the report must never fail the run
@@ -900,6 +995,8 @@ def admin_report(log, stats, notices, subs):
         rows.append(("info", "Չեն ստացել՝ " + "; ".join(f"{lbl[k]} {len(v)} ({', '.join(name(x[0]) for x in v[:8])})" for k, v in off)))
     rows.append(("bad" if failed else "ok", f"Ձախողված առաքում՝ {len(failed)}" + (". " + ", ".join(name(x[0]) for x in failed) if failed else "")))
     if WEEKLY: rows.append(("info", f"Շաբաթական ամփոփում ուղարկվեց՝ {stats.get('weekly', 0)} բաժանորդի"))
+    for title, k in (stats.get("private") or {}).items():
+        rows.append(("warn" if not k else "ok", f"Մասնավոր մրցույթ «{title}» ուղարկվեց {k} բաժանորդի"))
     if ending(t0): rows.append(("warn", "Փորձաշրջանն ավարտվում է այսօր՝ " + ", ".join(ending(t0))))
     if ending(t1): rows.append(("warn", "Փորձաշրջանն ավարտվում է վաղը՝ " + ", ".join(ending(t1))))
     icon = {"head": "📬", "ok": "✅", "bad": "⚠️", "info": "•", "warn": "⏳", "li": "   ·"}
