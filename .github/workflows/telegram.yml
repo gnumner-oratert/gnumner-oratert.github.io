@@ -27,7 +27,9 @@ jobs:
         run: python3 scripts/verify_tin.py
       - name: Tell the admin about new sign-ups
         run: python3 scripts/new_signups.py
-      - name: Remind subscribers whose access ends tomorrow
+      - name: Remind subscribers whose access ends in 3 days or tomorrow
         run: python3 scripts/expiry.py
+      - name: Payment claims - tell the admins, tell subscribers about decisions
+        run: python3 scripts/pay_claims.py
       - name: Tell the admin about Contact page messages
         run: python3 scripts/contact_notify.py
