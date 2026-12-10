@@ -20,7 +20,7 @@ SITE = (os.environ.get("SITE_URL", "") or "").rstrip("/")
 BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 EXTRA = [x.strip() for x in os.environ.get("ADMIN_EMAIL", "").split(",") if x.strip()]
 H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
-TOPIC = {"general": "Ընդհանուր հարց", "billing": "Վճարում և հաշիվ-ապրանքագիր", "consult": "Խորհրդատուի փաթեթ", "data": "Սխալ տվյալներում", "partner": "Համագործակցություն"}
+TOPIC = {"general": "Ընդհանուր հարց", "billing": "Վճարում և հաշիվ-ապրանքագիր", "consult": "Խորհրդատուի փաթեթ", "data": "Սխալ տվյալներում", "partner": "Համագործակցություն", "rating": "⭐ Ծառայության գնահատական"}
 LANG = {"hy": "հայերեն", "ru": "ռուսերեն", "en": "անգլերեն"}
 
 
