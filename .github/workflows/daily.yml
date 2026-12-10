@@ -116,8 +116,22 @@ jobs:
           done
           exit 1
 
+      - name: Check sources
+        # morning only: warn the admins if a source returned (almost) nothing on a working day - site down or moved
+        if: (env.BACKFILL == '1' && github.event_name == 'schedule') || github.event.inputs.notify == 'yes'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+        run: cd scripts && python3 source_check.py "$DAY"
+
       - name: Notify subscribers
-        # morning run (07:41) sends yesterday's notices; a manual run sends only with notify=yes
+        # morning run (07:35, started by Supabase pg_cron with notify=yes) sends yesterday's notices;
+        # the 07:41 GitHub schedule is a backup and skips if alerts already went out
         # (each subscriber gets one alert per day: already-sent subscribers are skipped)
         if: (env.BACKFILL == '1' && github.event_name == 'schedule') || github.event.inputs.notify == 'yes'
         continue-on-error: true
