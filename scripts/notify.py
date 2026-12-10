@@ -791,7 +791,10 @@ def send_mail(to, subject, body, text, unsub, sender_name=None, reply_to=None):
            "headers": {"List-Unsubscribe": f"<{unsub}>"}}
     if reply_to: msg["replyTo"] = {"email": reply_to}
     for i in range(3):
-        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"}, json=msg)
+        try:
+            r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"}, json=msg)
+        except requests.RequestException as ex:   # a dropped connection must not stop the whole morning send
+            print("brevo", type(ex).__name__, str(ex)[:200], file=sys.stderr); time.sleep(5 * (i + 1)); continue
         if r.status_code < 300: return True
         print("brevo", r.status_code, r.text[:200], file=sys.stderr); time.sleep(5 * (i + 1))
     return False
@@ -800,9 +803,21 @@ def send_mail(to, subject, body, text, unsub, sender_name=None, reply_to=None):
 def send_tg(chat, msgs):
     ok = True
     for m in msgs:
-        r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=60,
-                          json={"chat_id": chat, "text": m, "parse_mode": "HTML", "disable_web_page_preview": True})
-        if r.status_code >= 300: print("telegram", r.status_code, r.text[:200], file=sys.stderr); ok = False
+        sent = False
+        for i in range(3):   # retry dropped connections and Telegram rate limits instead of crashing the run
+            try:
+                r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=60,
+                                  json={"chat_id": chat, "text": m, "parse_mode": "HTML", "disable_web_page_preview": True})
+            except requests.RequestException as ex:
+                print("telegram", type(ex).__name__, str(ex)[:120].replace(TG or "-", "***"), file=sys.stderr); time.sleep(5 * (i + 1)); continue
+            if r.status_code < 300: sent = True; break
+            print("telegram", r.status_code, r.text[:200], file=sys.stderr)
+            if r.status_code == 429 or r.status_code >= 500:
+                try: wait = int(r.json().get("parameters", {}).get("retry_after", 5))
+                except Exception: wait = 5
+                time.sleep(min(wait, 60)); continue
+            break   # 400/403: wrong chat or bot blocked - retrying will not help
+        ok = ok and sent
         time.sleep(0.2)
     return ok
 
