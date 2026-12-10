@@ -227,7 +227,7 @@ def store_notices(out, bodies):
         rows.append({"key": f"{t['kind']}:{t.get('code') if t.get('code') not in ('', '—') else t.get('url')}", "day": DAY, "kind": t["kind"],
                      "code": t.get("code", ""), "subj": t.get("subj", ""), "cust": t.get("cust", ""), "dl": t.get("dl", ""), "url": t.get("url", ""),
                      "price": t.get("price"), "sum": t.get("sum", ""), "req": t.get("req") or [], "docs": t.get("docs") or [], "traps": t.get("traps") or [],
-                     "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"),
+                     "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"), "cats": t.get("cats") or [],
                      "tr": {L: {k: t.get(f"{k}_{L}") for k in ("subj", "sum", "req", "docs", "traps", "note") if t.get(f"{k}_{L}")} for L in ("ru", "en")},
                      "body": bodies.get((t["kind"], t.get("url")), "")})
     # one row per key (the same notice can appear twice in a day), and no NUL characters (Postgres text rejects them)
