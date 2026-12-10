@@ -827,6 +827,10 @@ def main():
         print("notify: SUPABASE_URL / SUPABASE_SERVICE_KEY not set - skipped"); return 0
     notices = day_notices()
     subs, clients, tracked, sent = load()
+    # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
+    # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing again.
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and sent and not (TEST or DRY):
+        print("notify", DAY, "- already sent by the morning run, backup run skipped"); return 0
     if TEST:
         subs = [s for s in subs if TEST in ((s.get("email") or "").lower(), (s.get("company") or "").strip().lower())]
         sent, tracked = {}, []
@@ -1001,6 +1005,8 @@ def admin_report(log, stats, notices, subs):
     by = {}
     for x in log: by.setdefault(x[1], []).append(x)
     sent, failed = by.get("sent", []), by.get("failed", [])
+    if not (sent or failed or by.get("empty") or by.get("quiet")) and by.get("already"):
+        print("admin report: everyone already had today's alert (backup run) - not sent again"); return
     flagged = sum(1 for t in notices if t.get("v") in ("risk", "warn"))
     t0, t1 = str(TODAY), str(TODAY + dt.timedelta(days=1))
     ending = lambda d: [name(s) for s in subs if s["id"] not in admin_ids and s.get("status") != "paused"
