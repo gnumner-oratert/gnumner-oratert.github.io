@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Weekly figures and sample notices for the landing page's home screen (site/data/home.json).
 
-Uses the previous full week (Monday-Sunday, Yerevan time) from data/days.json, so the file changes
-once a week, on Monday. If that week has fewer than 3 days of data, the last 7 days with data are used.
+Uses the last 7 days that have data in data/days.json, so the figures change with every run (three times a day).
 
   stats:  notices published, industries they fall into, specs the AI flagged as naming a brand
-  slips:  three real notices from that week (two ordinary, one flagged by the AI) for the hero
+  series: notices per day for the small bar chart
+  slips:  up to 12 real, still-open notices from the latest days (about one in three flagged by the AI) for the hero feed
 
 Runs in .github/workflows/daily.yml (Build page step); the landing reads it from DATA_URL/home.json.
 """
@@ -19,13 +19,8 @@ OUT = os.path.join(HERE, "..", "site", "data", "home.json")
 
 
 def week_days(days):
-    today = dt.datetime.now(ZoneInfo("Asia/Yerevan")).date()
-    mon = today - dt.timedelta(days=today.weekday() + 7)
-    want = {str(mon + dt.timedelta(days=i)) for i in range(7)}
-    sel = [d for d in days if d["date"] in want]
-    if len(sel) >= 3:
-        return sel, str(mon), str(mon + dt.timedelta(days=6))
-    sel = sorted(days, key=lambda d: d["date"])[-7:]
+    """The last 7 days that have data (rolling), so the figures change every day."""
+    sel = sorted([d for d in days if d.get("tenders")], key=lambda d: d["date"])[-7:]
     return sel, sel[0]["date"], sel[-1]["date"]
 
 
@@ -60,23 +55,30 @@ def main():
     recs = [t for d in sel for t in d["tenders"]]
     cats = {c for t in recs for c in (t.get("cats") or [])}
     flagged = [t for t in recs if t.get("v") == "risk" and t.get("ai")]
-    end = to + " 23:59"
-    future = lambda t: bool(re.match(r"\d{4}-\d{2}-\d{2}", t.get("dl") or "")) and t["dl"] > end
-    # samples: latest first, prefer AI-checked records (they carry translations), different buyers
-    pool = sorted([t for t in recs if good_subject(t) and future(t)], key=lambda t: (bool(t.get("ai")), t.get("dl", "")), reverse=True)
-    risk = next((t for t in pool if t in flagged and clean(t.get("note"))), None)
-    plain, seen = [], {clean(risk.get("cust")) if risk else ""}
+    now = dt.datetime.now(ZoneInfo("Asia/Yerevan"))
+    end = now.strftime("%Y-%m-%d %H:%M")
+    future = lambda t: bool(re.match(r"\d{4}-\d{2}-\d{2}", t.get("dl") or "")) and t["dl"] > end   # still open
+    # samples for the hero feed: the latest days first, AI-checked records (they carry translations), different buyers;
+    # the first three keep the old layout (plain, flagged, plain), the rest rotate in on the page
+    recent = [t for d in sorted(sel, key=lambda d: d["date"], reverse=True)[:3] for t in d["tenders"]]
+    pool = sorted([t for t in recent if good_subject(t) and future(t)], key=lambda t: (bool(t.get("ai")), t.get("dl", "")), reverse=True)
+    risky = [t for t in pool if t.get("v") == "risk" and t.get("ai") and clean(t.get("note"))]
+    plain, rk, seen = [], [], set()
     for t in pool:
-        subj = clean(t.get("subj")).lower()
-        if t.get("v") in ("ok", "na") and clean(t.get("cust")) not in seen and subj not in seen:
-            plain.append(t); seen.update({clean(t.get("cust")), subj})
-        if len(plain) == 2: break
-    slips = [slip(plain[0])] if plain else []
-    if risk: slips.append(slip(risk, True))
-    slips += [slip(t) for t in plain[1:2]]
+        cu, subj = clean(t.get("cust")), clean(t.get("subj")).lower()
+        if cu in seen or subj in seen: continue
+        if t in risky and len(rk) < 4: rk.append(t); seen.update({cu, subj})
+        elif t.get("v") in ("ok", "na") and len(plain) < 8: plain.append(t); seen.update({cu, subj})
+    slips, pi, ri = [], 0, 0
+    while pi < len(plain) or ri < len(rk):   # plain, flagged, plain, plain, flagged, plain ...
+        for want in ("p", "r", "p"):
+            if want == "p" and pi < len(plain): slips.append(slip(plain[pi])); pi += 1
+            elif want == "r" and ri < len(rk): slips.append(slip(rk[ri], True)); ri += 1
+    by_day = Counter(d["date"] for d in sel for _ in d["tenders"])
     data = {"from": frm, "to": to, "days": len(sel), "total": len(recs), "per_day": round(len(recs) / max(1, len(sel))),
             "cats": len(cats), "per_cat": dict(Counter(c for t in recs for c in (t.get("cats") or [])).most_common()), "flagged": len(flagged), "ai_share": round(sum(1 for t in recs if t.get("ai")) / max(1, len(recs)), 2),
-            "slips": slips}
+            "series": [{"d": d, "n": by_day[d]} for d in sorted(by_day)], "updated": now.strftime("%Y-%m-%d %H:%M"),
+            "slips": slips[:12]}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(data, open(OUT, "w", encoding="utf8"), ensure_ascii=False, indent=1)
     print(f"home: {frm}..{to} {len(recs)} notices, {len(cats)} industries, {len(flagged)} AI flags, {len(slips)} samples")
