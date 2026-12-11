@@ -1018,13 +1018,12 @@ def main():
 
 
 def legal_for(s, legal_all):
-    """Legal changes due today for one subscriber: Խորհրդատու PRO daily, Խորհրդատու on Mondays (all chosen topics);
+    """Legal changes due today for one subscriber: consultant plans daily (all chosen topics);
     every other plan only important procurement-law changes."""
     plan = s.get("plan")
     if plan in WATCH: return []
     last = s.get("legal_last_id") or 0
     if plan in CONSULT:
-        if plan not in ("consult_pro", "consult_pro_y") and TODAY.weekday() != 0: return []
         mine = set(s.get("legal_topics") or [])
         return [x for x in legal_all if x["id"] > last and mine & set(x.get("topics") or [])][:15]
     if "procurement" not in (s.get("legal_topics") or ["procurement"]): return []
@@ -1034,7 +1033,7 @@ def legal_for(s, legal_all):
 def legal_mail(s, items, copy_by=None):
     import legal as LG
     lang = lang_of(s)
-    weekly = s.get("plan") in ("consult", "consult_y") and not copy_by
+    weekly = False
     h1 = tr("lg_h", lang)
     sub = e(s.get("company") or "") + (" · " + ("շաբաթվա ամփոփում" if lang == "hy" else "итоги недели" if lang == "ru" else "weekly recap") if weekly else "")
     inner = LG.block_html(items) + ("" if copy_by else f'<p style="margin:10px 0 0;font-size:12px;color:{MUTE}">{e(tr("lg_note", lang))}</p>')
