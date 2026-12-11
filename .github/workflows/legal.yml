@@ -1,0 +1,46 @@
+name: Legal changes for accountants
+# e-draft.am drafts + State Revenue Committee news, judged by Claude, stored in Supabase (legal_items).
+# Runs before the morning digest so the consultants' alert can include them.
+on:
+  schedule:
+    - cron: "13 2 * * *"      # 06:13 Yerevan
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry = fetch and judge only, print; collect = store; preview = e-mail the admins the last N days"
+        default: collect
+        type: choice
+        options: [dry, collect, preview]
+      days:
+        description: "preview: how many days back"
+        default: "7"
+permissions:
+  contents: read
+concurrency:
+  group: legal
+  cancel-in-progress: false
+jobs:
+  legal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: for i in 1 2 3; do pip install requests && break; sleep 15; done
+      - name: Run
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+        run: |
+          cd scripts
+          MODE="${{ github.event.inputs.mode || 'collect' }}"
+          if [ "$MODE" = preview ]; then python3 legal.py preview "${{ github.event.inputs.days || '7' }}"; else python3 legal.py "$MODE"; fi
