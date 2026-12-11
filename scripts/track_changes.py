@@ -15,6 +15,7 @@ DRY_RUN=1 writes the messages to out_mail/ instead of sending; TRACK_JSON=file r
 """
 import datetime as dt, json, os, re, sys, time
 from bs4 import BeautifulSoup
+import requests
 import notify as N
 from notify import e, tr, site, lang_of, effective, shell, send_mail, send_tg, sb_get, sb_patch, fmt_day, amd, MUTE, INK, VIOLET, RULE
 
@@ -28,6 +29,7 @@ T = {
  "dl": {"hy": "⏰ Վերջնաժամկետը փոխվել է՝ <s>{a}</s> → <b>{b}</b>", "ru": "⏰ Срок подачи изменён: <s>{a}</s> → <b>{b}</b>", "en": "⏰ Deadline changed: <s>{a}</s> → <b>{b}</b>"},
  "docs": {"hy": "📄 Հրապարակվել է նոր փաստաթուղթ՝ {d}", "ru": "📄 Опубликован новый документ: {d}", "en": "📄 New document published: {d}"},
  "repost": {"hy": "📄 Հրապարակվել է նոր հայտարարություն նույն ծածկագրով՝ «{s}»", "ru": "📄 Опубликовано новое объявление с тем же кодом: «{s}»", "en": "📄 A new notice with the same code was published: “{s}”"},
+ "what": {"hy": "Ինչ է փոխվել (AI համեմատություն, ստուգեք բնօրինակը)՝", "ru": "Что изменилось (сравнение ИИ, сверяйтесь с оригиналом):", "en": "What changed (AI comparison, check the original):"},
  "clar": {"hy": "💬 Նոր հարց և պարզաբանում", "ru": "💬 Новый вопрос и разъяснение", "en": "💬 New question and clarification"},
  "q": {"hy": "Հարց՝", "ru": "Вопрос:", "en": "Question:"},
  "a": {"hy": "Պարզաբանում՝", "ru": "Разъяснение:", "en": "Clarification:"},
@@ -119,6 +121,60 @@ def result(tid, status):
         print("result", tid, ex, file=sys.stderr); return []
 
 
+AKEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+AMODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"
+DIFF_PROMPT = """You compare two versions of an Armenian public procurement notice: the original invitation and the amended one
+(«փոփոխված հրավեր»). You get only the changed passages (lines starting with - were removed, + were added).
+List what changed that matters to a supplier preparing a bid: deadlines, quantities, technical specifications, delivery place and time,
+qualification or document requirements, guarantees, prices, payment terms. Ignore formatting, numbering and typo fixes.
+Answer with JSON only: {"hy": ["..."], "ru": ["..."], "en": ["..."]} - at most 6 short items per language, the same items in each language,
+each item states old -> new where both are known. Armenian items use standard procurement terms (պատվիրատու, հայտ, որակավորում, երաշխիք).
+If nothing material changed, answer {"hy": [], "ru": [], "en": []}."""
+_BODY, _DIFF = {}, {}
+
+
+def notice_body(url):
+    """Stored text of a notice (public.notices.body, kept for the «ask the notice» assistant)."""
+    if url not in _BODY:
+        try:
+            r = sb_get("notices?select=body,day&url=eq." + requests.utils.quote(url, safe="") + "&order=day.asc&limit=1")
+            _BODY[url] = (r[0].get("body") or "") if r else ""
+        except Exception as ex:
+            print("notice body", url[:80], ex, file=sys.stderr); _BODY[url] = ""
+    return _BODY[url]
+
+
+def changed_passages(a, b, limit=14000):
+    import difflib
+    split = lambda x: [s.strip() for s in re.split(r"(?<=[։:.;])\s+|\n+", x or "") if len(s.strip()) > 3]
+    out = [l for l in difflib.unified_diff(split(a), split(b), lineterm="", n=0) if l[:1] in "+-" and not l.startswith(("+++", "---"))]
+    return "\n".join(out)[:limit]
+
+
+def ai_changes(old_url, new_url):
+    """What changed between the original and the amended invitation, per language; {} when unknown."""
+    k = (old_url, new_url)
+    if k in _DIFF: return _DIFF[k]
+    _DIFF[k] = {}
+    a, b = notice_body(old_url), notice_body(new_url)
+    if not (AKEY and a and b): return {}
+    ch = changed_passages(a, b)
+    if not ch: return {}
+    for i in range(2):
+        try:
+            res = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
+                "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                json=dict(model=AMODEL, max_tokens=2000, system=DIFF_PROMPT, messages=[{"role": "user", "content": ch}]))
+            res.raise_for_status()
+            txt = "".join(x.get("text", "") for x in res.json().get("content", []) if x.get("type") == "text")
+            j = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
+            _DIFF[k] = {L: [str(x)[:300] for x in (j.get(L) or [])][:6] for L in ("hy", "ru", "en")}
+            return _DIFF[k]
+        except Exception as ex:
+            print("ai diff:", str(ex)[:150], file=sys.stderr); time.sleep(5)
+    return {}
+
+
 def diff(old, new, row, same_code, company):
     """Events between two snapshots, newest state wins."""
     ev = []
@@ -132,7 +188,7 @@ def diff(old, new, row, same_code, company):
     if new.get("status") and old.get("status") and new["status"] != old["status"]: ev.append(("status", new["status"]))
     if new.get("lots") and not old.get("lots"): ev.append(("res", new["lots"]))
     for n in same_code:
-        if n.get("url") != row["url"] and n.get("url") not in old.get("reposts", []): ev.append(("repost", n))
+        if n.get("url") != row["url"] and n.get("url") not in old.get("reposts", []): ev.append(("repost", n, ai_changes(row["url"], n.get("url"))))
     return ev
 
 
@@ -144,8 +200,13 @@ def ev_html(ev, lang, me):
         elif x[0] == "repost":
             n = x[1]; s = n.get("subj") or n.get("code") or ""
             line = t("repost", lang, s=e(s[:160])) + f' <a href="{e(n.get("url"))}">↗</a>'
-            sm = N.summary(n, lang)
-            if sm: line += f'<div style="margin-top:6px;font-size:13px;color:{MUTE}">{e(sm[:500])}</div>'
+            ch = (x[2] if len(x) > 2 else {}).get(lang) or []
+            if ch:
+                line += (f'<div style="margin-top:6px;font-size:13px"><b>{t("what", lang)}</b>'
+                         f'<ul style="margin:4px 0 0;padding-left:18px">{"".join(f"<li>{e(c)}</li>" for c in ch)}</ul></div>')
+            else:
+                sm = N.summary(n, lang)
+                if sm: line += f'<div style="margin-top:6px;font-size:13px;color:{MUTE}">{e(sm[:500])}</div>'
             out.append(line)
         elif x[0] == "clar":
             q, when, a = x[1]
@@ -181,7 +242,7 @@ def card(row, lines, lang, final):
 
 
 def tg_text(row, lines, lang):
-    plain = lambda h: re.sub(r" *\n *", "\n", re.sub(r"<(?!/?(b|s|a)\b)[^>]+>", " ", re.sub(r"<div[^>]*>", "\n", h))).strip()
+    plain = lambda h: re.sub(r" *\n *", "\n", re.sub(r"<(?!/?(b|s|a)\b)[^>]+>", " ", re.sub(r"<div[^>]*>", "\n", re.sub(r"<li[^>]*>", "\n• ", h)))).strip()
     return (f"🔔 <b>{e(row.get('subj') or row.get('code'))}</b>\n{e(row.get('cust'))}\n{e(row.get('code'))}\n\n"
             + "\n".join(plain(l) for l in lines) + f'\n\n<a href="{e(row["url"])}">{t("open", lang)}</a>')
 
