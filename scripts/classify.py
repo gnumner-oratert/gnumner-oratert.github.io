@@ -182,12 +182,15 @@ GENERIC = {"նախատ", "մատակա", "մատուց", "կատարմ", "աշխ
 def add_hints(out):
     """Past e-auctions of similar items: how far below the estimate the winners went, typical number of bidders, a price range
     for this notice when its estimated price is known, and the same buyer's earlier purchases first. Plain statistics, no AI."""
-    from prices import PriceIndex, stems
+    from prices import PriceIndex, stems, sup_key, sup_id
+    from collections import Counter
     idx = PriceIndex()
     if not idx.lots: return
+    nbids = Counter(sup_key(b[0]) for L in idx.lots for b in (L.get("bids") or []) if b and b[0])   # who has a history page (3+ bids)
+    sid = lambda name: (lambda k: sup_id(k) if k and nbids[k] >= 3 else "")(sup_key(name or ""))
     for t in out:
         if t.get("kind") not in ("gnanshum", "achurd", "bac"): continue
-        lots, seen = [], set()
+        lots, seen, allc = [], set(), []
         names = (t.get("items") or [])[:3] or [t.get("subj", "")]
         for name in names:
             st = stems(name) - GENERIC
@@ -200,6 +203,7 @@ def add_hints(out):
                 jac = common / len(st | ls)
                 if jac >= 0.5 and (common >= 2 or (len(st) == 1 and len(ls) <= 2)):
                     cand.append((jac, L["d"] or "", L))
+            allc += [L for _, _, L in cand]
             for _, _, L in sorted(cand, key=lambda x: (x[0], x[1]), reverse=True)[:6]:
                 if L["tid"] not in seen: seen.add(L["tid"]); lots.append(L)
         if not lots: continue
@@ -208,13 +212,21 @@ def add_hints(out):
         disc = [1 - L["wp"] / L["est"] for L in lots if L.get("est") and L.get("wp") and 0.3 <= L["wp"] / L["est"] <= 1.2]
         bids = sorted(L.get("n") or 0 for L in lots if L.get("n"))
         h = {"n": len(lots), "lots": [dict(name=L["name"][:90], buyer=L["buyer"][:80], d=L["d"], win=L.get("win", "")[:60], wp=L["wp"],
-                                           est=L.get("est"), n=L.get("n"), tid=L["tid"], same=same(L))
+                                           est=L.get("est"), n=L.get("n"), tid=L["tid"], same=same(L), sid=sid(L.get("win")))
                                       for L in sorted(lots, key=lambda L: (same(L), L["d"] or ""), reverse=True)[:5]]}
         if len(disc) >= 3:
             h.update(nd=len(disc), med=round(_pct(disc, .5), 3), lo=round(_pct(disc, .25), 3), hi=round(_pct(disc, .75), 3))
             if t.get("price"):
                 h["range"] = [int(t["price"] * (1 - h["hi"])), int(t["price"] * (1 - h["lo"]))]
         if bids: h["bids"] = bids[len(bids) // 2]
+        # who usually wins similar lots (each lot counted once), with a link to the competitor history
+        wins, uniq, nm = Counter(), set(), {}
+        for L in allc:
+            k = sup_key(L.get("win") or "")
+            if not k or (L["tid"], L.get("lot")) in uniq: continue
+            uniq.add((L["tid"], L.get("lot"))); wins[k] += 1; nm.setdefault(k, L["win"].strip())
+        top = [[sid(nm[k]), nm[k][:60], n] for k, n in wins.most_common(3) if n >= 2]
+        if top: h["top"] = top; h["nw"] = len(uniq)
         t["hint"] = h
 
 def store_notices(out, bodies):

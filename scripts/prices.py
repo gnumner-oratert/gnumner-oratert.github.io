@@ -251,6 +251,56 @@ def publish():
     json.dump(soon(lots), open(os.path.join(PUB, "soon.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     print("published", {c: len(r) for c, r in shards.items()}, file=sys.stderr)
     publish_suppliers(lots)
+    publish_buyers(lots)
+
+
+# ---------- buyer profile ----------
+BUY_SHARDS = 32
+
+
+def publish_buyers(lots, min_lots=2):
+    """site/data/buy/index.json: [id, name, lots, last]; site/data/buy/<00..31>.json: {id: profile} with how many bidders
+    the buyer usually gets, how far below the estimate it buys, who wins its auctions and its latest lots."""
+    from collections import Counter, defaultdict
+    from statistics import median
+    B = defaultdict(lambda: {"names": Counter(), "lots": [], "seen": set()})
+    for L in lots:
+        k = buy_key(L.get("buyer"))
+        if not k or not L.get("d"): continue
+        b = B[k]
+        if (L["tid"], L.get("lot")) in b["seen"]: continue
+        b["seen"].add((L["tid"], L.get("lot"))); b["names"][L["buyer"].strip()] += 1; b["lots"].append(L)
+    out_dir = os.path.join(PUB, "buy"); os.makedirs(out_dir, exist_ok=True)
+    index, shards = [], defaultdict(dict)
+    for k, b in B.items():
+        ls = b["lots"]
+        if len(ls) < min_lots: continue
+        name = b["names"].most_common(1)[0][0]; i = buy_id(name)
+        done = [L for L in ls if L.get("win") and won_ok(L)]
+        ns = [L.get("n") or len(L.get("bids") or []) for L in ls if (L.get("n") or L.get("bids"))]
+        disc = [1 - L["wp"] / L["est"] for L in done if L.get("est") and 0.3 <= L["wp"] / L["est"] <= 1.2]
+        wins, wname = Counter(), {}
+        for L in done:
+            wk = sup_key(L["win"])
+            if wk: wins[wk] += 1; wname.setdefault(wk, L["win"].strip())
+        cats = Counter(c for L in ls for c in cats_of_lot(L) if c != "other")
+        last = max(L["d"] for L in ls)
+        index.append([i, name, len(ls), last])
+        recent = sorted(ls, key=lambda L: L["d"], reverse=True)[:40]
+        shards[int(i, 16) % BUY_SHARDS][i] = {
+            "n": name, "lots": len(ls), "first": min(L["d"] for L in ls), "last": last,
+            "est": sum(L.get("est") or 0 for L in ls), "won": sum(L["wp"] for L in done),
+            "bids": round(median(ns), 1) if ns else None, "one": round(sum(1 for x in ns if x <= 1) / len(ns), 3) if ns else None,
+            "disc": round(median(disc), 3) if len(disc) >= 3 else None, "nw": len(wins),
+            "top": [[sup_id(w), wname[w][:60], n] for w, n in wins.most_common(10)],
+            "cats": [[c, n] for c, n in cats.most_common(5)],
+            "recent": [[L["tid"], L["d"], L.get("name", "")[:80], L.get("est") or 0, (L.get("win") or "")[:50], L.get("wp") or 0,
+                        L.get("n") or len(L.get("bids") or []), sup_id(sup_key(L["win"])) if L.get("win") and sup_key(L["win"]) else ""] for L in recent]}
+    index.sort(key=lambda r: -r[2])
+    dump = lambda o, fn: json.dump(o, open(os.path.join(out_dir, fn), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    dump({"made": str(dt.date.today()), "rows": index}, "index.json")
+    for n in range(BUY_SHARDS): dump(shards.get(n, {}), f"{n:02d}.json")
+    print("buyers", len(index), file=sys.stderr)
 
 
 # ---------- supplier history ----------
@@ -267,6 +317,15 @@ def sup_key(name):
 def sup_id(key):
     import hashlib
     return hashlib.sha1(key.encode()).hexdigest()[:10]
+
+
+def buy_key(name):
+    return re.sub(r"[^\w]", "", (name or "").upper())
+
+
+def buy_id(name):
+    import hashlib
+    return hashlib.sha1(("b:" + buy_key(name)).encode()).hexdigest()[:10]
 
 
 def won_ok(L):
@@ -324,7 +383,7 @@ def publish_suppliers(lots, min_bids=3):
         shards[int(i, 16) % SUP_SHARDS][i] = {
             "n": name[k], "aka": [x for x, _ in a["names"].most_common(4)][1:], "bids": a["bids"], "wins": a["wins"], "won": a["won"],
             "first": a["first"], "last": a["last"], "nb": len(a["buyers"]), "cats": [[c, n] for c, n in a["cats"].most_common(5)],
-            "buyers": [[b, n, a["bwins"][b]] for b, n in a["buyers"].most_common(10)],
+            "buyers": [[b, n, a["bwins"][b], buy_id(b)] for b, n in a["buyers"].most_common(10)],
             "rivals": rivals,
             "lots": [[t, d, nm, by, est, p, w, wp, n, won] for t, _, d, nm, by, est, p, w, wp, n, won in recent]}
     index.sort(key=lambda r: -r[2])

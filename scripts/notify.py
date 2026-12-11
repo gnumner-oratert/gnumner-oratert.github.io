@@ -90,6 +90,8 @@ T = {
  "h_range": {"hy": "Այս հայտարարության համար՝ մոտավորապես <b>{a} – {b}</b>", "ru": "Для этой закупки — примерно <b>{a} – {b}</b>", "en": "For this notice: roughly <b>{a} – {b}</b>"},
  "h_past": {"hy": "📊 Նման նախկին աճուրդներ՝", "ru": "📊 Похожие прошлые аукционы:", "en": "📊 Similar past auctions:"},
  "h_same": {"hy": "այս պատվիրատուն", "ru": "этот заказчик", "en": "this buyer"},
+ "h_top": {"hy": "🏆 Նման աճուրդներում հաճախ հաղթում են՝", "ru": "🏆 В похожих аукционах чаще всего побеждают:", "en": "🏆 Most frequent winners of similar auctions:"},
+ "h_wins": {"hy": "{w} հաղթանակ", "ru": "побед: {w}", "en": "{w} wins"},
  "h_est": {"hy": "նախահաշվային՝", "ru": "смета:", "en": "estimate:"},
  "h_note": {"hy": "Հաշվարկը նախկին աճուրդների վիճակագրություն է, ոչ թե երաշխիք։", "ru": "Это статистика прошлых аукционов, а не гарантия.", "en": "Statistics from past auctions, not a guarantee."},
  "ask": {"hy": "🤖 Մանրամասն և հարց AI-ին", "ru": "🤖 Подробнее и вопрос ИИ", "en": "🤖 Details and ask AI"},
@@ -300,6 +302,10 @@ def hint_html(t, lang):
     if rows:
         out += (f'<div style="margin-top:6px;font-size:13px;color:{MUTE}">{"" if h.get("med") is not None else tr("h_past", lang)}'
                 f'<ul style="margin:4px 0 0;padding-left:18px">{rows}</ul></div>')
+    if h.get("top"):
+        who = ", ".join((f'<a href="{site(lang)}/tools.html#rival={i}" style="color:{VIOLET}">{e(n)}</a>' if i else e(n)) + f" ({tr('h_wins', lang, w=w)})"
+                        for i, n, w in h["top"])
+        out += f'<div style="margin-top:6px;font-size:13px">{tr("h_top", lang)} {who}</div>'
     return out
 
 
