@@ -140,6 +140,9 @@ T = {
  "winner": {"hy": "հաղթող՝", "ru": "победитель:", "en": "winner:"},
  "soon_s": {"hy": "սպասվող գնումներ", "ru": "ожидаемые закупки", "en": "upcoming purchases"},
  "subject": {"hy": "Գնումներ՝ {d}", "ru": "Закупки за {d}", "en": "Tenders, {d}"},
+ "lg_h": {"hy": "Օրենսդրական փոփոխություններ", "ru": "Изменения законодательства", "en": "Legal and tax changes"},
+ "lg_s": {"hy": "{n} օրենսդրական փոփոխություն", "ru": "изменений законодательства: {n}", "en": "{n} legal change(s)"},
+ "lg_note": {"hy": "e-draft.am-ի նախագծեր և ՊԵԿ-ի հրապարակումներ՝ ընտրված և ամփոփված AI-ով։ Թեմաները փոխում եք «Իմ էջում»։", "ru": "Проекты с e-draft.am и публикации КГД, отобраны и кратко изложены ИИ (на армянском). Темы меняются в «Моей странице».", "en": "Drafts from e-draft.am and State Revenue Committee news, selected and summarised by AI (in Armenian). Change topics on My page."},
  "h1": {"hy": "{d}՝ {n} նոր հայտարարություն", "ru": "{d}: новых объявлений — {n}", "en": "{d}: {n} new notice(s)"},
  "trial_ends": {"hy": "Փորձաշրջանը", "ru": "Пробный период", "en": "Your trial"},
  "sub_ends": {"hy": "Բաժանորդագրությունը", "ru": "Подписка", "en": "Your subscription"},
@@ -551,7 +554,7 @@ def private_tg(p, lang):
     return line
 
 
-def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
+def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=(), legal=()):
     """groups: [(label or '', items, categories of that profile, client row or None)].
     copy_by: consultant's company name when this is the copy sent to the client itself."""
     lang = lang_of(s)
@@ -575,6 +578,11 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
         parts.append(section(f"{label} ({len(items)})" if label else f"{tr('w_new' if watch else 'new', lang)} ({len(items)})",
                              f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{rows}</table>'))
     if n: subj_bits.insert(0, tr("n_new", lang, n=n))
+    if legal:
+        import legal as LG
+        parts.append(section(f"⚖️ {tr('lg_h', lang)} ({len(legal)})",
+                             LG.block_html(legal) + f'<p style="margin:8px 0 0;font-size:12px;color:{MUTE}">{e(tr("lg_note", lang))}</p>'))
+        subj_bits.append(tr("lg_s", lang, n=len(legal)))
     if private:
         rows = "".join(private_html(p, lang) for p in private)
         parts.append(section(f"{tr('p_head', lang)} ({len(private)})",
@@ -607,7 +615,8 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     sub = e(s.get('company')) + (f' · <span style="color:{RED};font-weight:700">{tr("n_flag", lang, n=flagged)}</span>' if flagged and not watch else "")
     foot = ((e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
             + "<br>" + tr('src', lang, dis=dis) + ((' ' + orig) if orig else ''))
-    body = shell(lang, tr('h1', lang, d=fmt_day(DAY, lang), n=n), sub, remind + ''.join(parts), foot, tr("greet", lang))
+    h1 = tr('h1', lang, d=fmt_day(DAY, lang), n=n) if n or not legal else f"{fmt_day(DAY, lang)}՝ " * (lang == "hy") + tr("lg_h", lang)
+    body = shell(lang, h1, sub, remind + ''.join(parts), foot, tr("greet", lang))
     text = [subject, "", tr("greet", lang), ""]
     for r in reminders: text.append(f"{tr('tomorrow', lang)}: {r['subj']} — {r['dl']} {r['url']}")
     for a in alerts: text.append(f"{tr('bl_short', lang)}: " + a)
@@ -617,6 +626,8 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
             text += [f"- {t.get('subj')} — {t.get('cust')}",
                      f"  {tr('kind', lang).get(t.get('kind'), '')} {t.get('code')}, {tr('dl', lang)} {t.get('dl') or '—'}",
                      *([f"  {summary(t, lang)}"] if summary(t, lang) else []), f"  {t.get('url')}", ""]
+    if legal:
+        text += ["", tr("lg_h", lang)] + [f"- {x['title']}\n  {x.get('summary_hy') or ''}\n  {x['url']}" for x in legal]
     if private:
         text += ["", tr("p_head", lang)]
         for p in private:
@@ -628,7 +639,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     return subject, body, "\n".join(text), unsub
 
 
-def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, private=()):
+def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, private=(), legal=()):
     blocks = []
     if reminders:
         blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
@@ -658,9 +669,13 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, p
         blocks.append(f"<b>{tr('p_head', lang)}</b>")
         blocks += [private_tg(p, lang) for p in private]
         blocks[-1] += f"\n\n<i>{e(tr('p_note', lang))}</i>"
+    if legal:
+        for k, x in enumerate(legal):   # one block per item so long recaps split cleanly into Telegram messages
+            blocks.append((f"⚖️ <b>{tr('lg_h', lang)}</b>\n\n" if k == 0 else "") + ("🔴 " if x.get("importance") == 3 else "• ")
+                          + f'<a href="{e(x["url"])}">{e(x["title"][:160])}</a>' + (f"\n{e(x['summary_hy'][:400])}" if x.get("summary_hy") else ""))
     if soon:
         blocks.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
-    n = sum(len(g[1]) for g in groups)
+    n = len({nkey(t) for g in groups for t in g[1]})
     head = f"<b>{e(BRAND)}</b> · {fmt_day(DAY, lang)}\n📬 {tr('n_new', lang, n=n)}" + SEP
     return pack_tg(head, blocks, "\n\n" + e(regards_text(lang)))
 
@@ -828,6 +843,12 @@ def main():
         print("notify: SUPABASE_URL / SUPABASE_SERVICE_KEY not set - skipped"); return 0
     notices = day_notices()
     subs, clients, tracked, sent = load()
+    legal_all = []
+    if not LOCAL:
+        try:   # legal changes for consultant plans (legal.py collects them at 06:13)
+            legal_all = sb_get("legal_items?select=id,source,url,title,agency,end_date,topics,importance,summary_hy"
+                               f"&relevant=is.true&importance=gte.2&collected=gte.{TODAY - dt.timedelta(days=8)}&order=importance.desc,id.desc&limit=80")
+        except Exception as ex: print("legal items:", ex, file=sys.stderr)
     # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
     # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing again.
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and sent and not (TEST or DRY):
@@ -926,7 +947,12 @@ def main():
                     deliver(c["email"], subj, body, text, f"mailto:{s['email']}?subject=unsubscribe", f"{s['id']}.report.{c['id']}",
                             sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
 
-        r = render(s, state, groups, rem, alerts, sn, private=mine_p)
+        pro = s.get("plan") in ("consult_pro", "consult_pro_y")
+        legal = []
+        if s.get("plan") in CONSULT and (pro or TODAY.weekday() == 0):   # PRO daily, Խորհրդատու on Mondays
+            mine_t = set(s.get("legal_topics") or [])
+            legal = [x for x in legal_all if x["id"] > (s.get("legal_last_id") or 0) and mine_t & set(x.get("topics") or [])][:15]
+        r = render(s, state, groups, rem, alerts, sn, private=mine_p, legal=legal)
         if not r:
             stats["empty"] += 1; log.append((s, "empty", 0, ""))
             # trial users get a short "nothing today" note so a quiet day does not look like a broken service
@@ -955,7 +981,7 @@ def main():
                 ok = deliver(to, subject, body, text, unsub, f"{s['id']}{'.cc' + str(i) if i else ''}") and ok
             stats["mail"] += ok
         if s.get("telegram_chat_id"):
-            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p)
+            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p, legal=legal)
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
             if DRY:
@@ -964,9 +990,12 @@ def main():
                 ok = send_tg(s["telegram_chat_id"], msgs) and ok; stats["telegram"] += 1
         # consultant: each client that asked for it gets their own copy, from the consultant
         for (label, items, cats, c) in groups[1:]:
-            if not (items and c.get("send_copy") and c.get("email")): continue
+            if not c.get("email"): continue
+            its = items if c.get("send_copy") else []
+            lg = [x for x in legal if pro and c.get("legal_copy") and set(c.get("legal_topics") or []) & set(x.get("topics") or [])]
+            if not (its or lg): continue
             cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "paid_until": "2999-12-31"}
-            cr = render(cs, "active", [("", items, cats, c)], [], partner_alerts(c, bl, lang), [], copy_by=s.get("company") or BRAND)
+            cr = render(cs, "active", [("", its, cats, c)], [], partner_alerts(c, bl, lang) if its else [], [], copy_by=s.get("company") or BRAND, legal=lg)
             if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
                               sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
@@ -977,6 +1006,9 @@ def main():
             for p in mine_p: p_sent[p["id"]] += 1
             keys = sorted((done or set()) | new_keys)
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
+            if legal:
+                try: sb_patch(f"subscribers?id=eq.{s['id']}", {"legal_last_id": max(x["id"] for x in legal)})
+                except Exception as ex: print("legal_last_id:", ex, file=sys.stderr)
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
         else:
             stats["failed"] += 1
