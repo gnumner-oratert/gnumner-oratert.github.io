@@ -40,7 +40,8 @@ TEST = os.environ.get("TEST_TO", "").strip().lower()
 MONDAY = TODAY.weekday() == 0 or bool(os.environ.get("FORCE_SOON"))
 REPORT_DAY = TODAY.day == 1 or bool(os.environ.get("FORCE_REPORT"))   # consultant monthly report
 WEEKLY = TODAY.weekday() == 6 or bool(os.environ.get("FORCE_WEEKLY"))   # Sunday recap of the previous Sunday..Saturday
-CONSULT = ("consult", "consult_y", "consult_pro", "consult_pro_y")                             # consultant plans: client companies
+CONSULT = ("consult", "consult_y", "consult_pro", "consult_pro_y")
+ACC = ("acc", "acc_y")                                                                            # «Հաշվապահ»: legal changes only, no tender alerts                             # consultant plans: client companies
 WATCH = ("watch", "watch_org", "watch_y", "watch_org_y")                                         # Monitoring plans: flagged notices only, all industries
 
 KIND = {"gnanshum": "Գնանշման հարցում", "bac": "Բաց մրցույթ", "achurd": "Էլ. աճուրդ"}   # keys = procedure types
@@ -901,6 +902,7 @@ def main():
     for s in subs:
         state = effective(s)
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; log.append((s, state, 0, "")); continue
+        if s.get("plan") in ACC: log.append((s, "acc", 0, "")); continue   # gets only the separate legal e-mail (send_legal)
         lang = lang_of(s)
         if WEEKLY and not TEST and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
             mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in CONSULT else []
@@ -1034,7 +1036,7 @@ def legal_for(s, legal_all):
     plan = s.get("plan")
     if plan in WATCH: return []
     last = s.get("legal_last_id") or 0
-    if plan in CONSULT:
+    if plan in CONSULT or plan in ACC:
         mine = set(s.get("legal_topics") or [])
         return [x for x in legal_all if x["id"] > last and mine & set(x.get("topics") or [])][:15]
     if "procurement" not in (s.get("legal_topics") or ["procurement"]): return []
@@ -1130,6 +1132,8 @@ def admin_report(log, stats, notices, subs):
         rows.append(("info", "Չեն ստացել՝ " + "; ".join(f"{lbl[k]} {len(v)} ({', '.join(name(x[0]) for x in v[:8])})" for k, v in off)))
     rows.append(("bad" if failed else "ok", f"Ձախողված առաքում՝ {len(failed)}" + (". " + ", ".join(name(x[0]) for x in failed) if failed else "")))
     if WEEKLY: rows.append(("info", f"Շաբաթական ամփոփում ուղարկվեց՝ {stats.get('weekly', 0)} բաժանորդի"))
+    if by.get("acc"): rows.append(("info", f"«Հաշվապահ» փաթեթ (միայն օրենսդրություն)՝ {len(by['acc'])}. " + ", ".join(name(x[0]) for x in by["acc"][:15])))
+    if stats.get("legal"): rows.append(("ok", f"Օրենսդրական փոփոխությունների նամակ ուղարկվեց՝ {stats['legal']} բաժանորդի"))
     for title, k in (stats.get("private") or {}).items():
         rows.append(("warn" if not k else "ok", f"Մասնավոր մրցույթ «{title}» ուղարկվեց {k} բաժանորդի"))
     if ending(t0): rows.append(("warn", "Փորձաշրջանն ավարտվում է այսօր՝ " + ", ".join(ending(t0))))

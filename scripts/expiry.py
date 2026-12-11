@@ -31,7 +31,7 @@ NOW = dt.datetime.now(ZoneInfo("Asia/Yerevan"))
 TOMORROW = (NOW + dt.timedelta(days=1)).date()
 IN3 = (NOW + dt.timedelta(days=3)).date()
 
-PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "consult_y": "Խորհրդատու (տարեկան)", "consult_pro": "Խորհրդատու PRO", "consult_pro_y": "Խորհրդատու PRO (տարեկան)", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
+PLAN = {"month": "Ամսական", "year": "Տարեկան", "consult": "Խորհրդատու", "consult_y": "Խորհրդատու (տարեկան)", "consult_pro": "Խորհրդատու PRO", "consult_pro_y": "Խորհրդատու PRO (տարեկան)", "acc": "Հաշվապահ", "acc_y": "Հաշվապահ (տարեկան)", "watch": "Մոնիտորինգ (անհատ)", "watch_org": "Մոնիտորինգ (կազմակերպություն)",
         "watch_y": "Մոնիտորինգ (անհատ, տարեկան)", "watch_org_y": "Մոնիտորինգ (կազմակերպություն, տարեկան)"}
 T = {
     "hy": dict(

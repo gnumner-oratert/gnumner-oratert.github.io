@@ -8,9 +8,9 @@ import requests
 
 # same defaults as app.js (config.js may override some of them)
 PRICE_DEFAULTS = {"month": 6900, "year": 59000, "consult": 24900, "watch": 3000, "watch_org": 9900, "watch_y": 25500,
-                  "watch_org_y": 84900, "consult_y": 212900, "consult_pro": 49800, "consult_pro_y": 425900}
+                  "watch_org_y": 84900, "consult_y": 212900, "consult_pro": 49800, "consult_pro_y": 425900, "acc": 4900, "acc_y": 49000}
 LAUNCH_DEFAULTS = {"month": 4900, "year": 39000, "consult": 19900, "watch": 2000, "watch_org": 6900, "watch_y": 15900,
-                   "watch_org_y": 54900, "consult_y": 158900, "consult_pro": 39800, "consult_pro_y": 317900}
+                   "watch_org_y": 54900, "consult_y": 158900, "consult_pro": 39800, "consult_pro_y": 317900, "acc": 3900, "acc_y": 39000}
 _cfg = None
 
 
@@ -40,6 +40,7 @@ def is_yearly(p): return p == "year" or (p or "").endswith("_y")
 
 def pkg_name(p):
     p = p or "month"
+    if p.startswith("acc"): return "Հաշվապահ"
     if p.startswith("consult_pro"): return "Խորհրդատու PRO"
     if p.startswith("consult"): return "Խորհրդատու"
     if p.startswith("watch_org"): return "Մոնիտորինգ Կազմակերպություն"
