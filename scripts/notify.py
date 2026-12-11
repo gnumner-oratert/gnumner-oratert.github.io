@@ -847,8 +847,9 @@ def main():
     legal_all = []
     if not LOCAL:
         try:   # legal changes for consultant plans (legal.py collects them at 06:13)
-            legal_all = sb_get("legal_items?select=id,source,url,title,agency,start_date,end_date,topics,importance,summary_hy"
+            legal_all = sb_get("legal_items?select=id,source,url,title,kind,agency,start_date,end_date,topics,importance,summary_hy"
                                f"&relevant=is.true&importance=gte.2&collected=gte.{TODAY - dt.timedelta(days=8)}&order=importance.desc,id.desc&limit=80")
+            legal_all = dedup_legal(legal_all)
         except Exception as ex: print("legal items:", ex, file=sys.stderr)
     # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
     # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing again.
@@ -1015,6 +1016,16 @@ def main():
         try: admin_report(log, stats, notices, subs)
         except Exception as ex: print("admin report:", ex, file=sys.stderr)   # the report must never fail the run
     return 0
+
+
+def dedup_legal(items):
+    """arlis.am sometimes publishes the same act under two ids (main text and an edition): show it once."""
+    seen, out = set(), []
+    for x in items:
+        k = (x.get("source"), (x.get("kind") or "").strip(), x["title"][:150])
+        if x.get("source") == "arlis" and k in seen: continue
+        seen.add(k); out.append(x)
+    return out
 
 
 def legal_for(s, legal_all):
