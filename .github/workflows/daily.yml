@@ -146,6 +146,21 @@ jobs:
           ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}   # daily report to the admins after the morning send
         run: cd scripts && python3 notify.py "$DAY"
 
+      - name: Changes in followed tenders
+        # morning only, after the alerts: deadline / clarification / amendment / result of tenders marked «Մասնակցում եմ»,
+        # sent as a separate short message
+        if: (env.BACKFILL == '1' && github.event_name == 'schedule') || github.event.inputs.notify == 'yes'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+        run: cd scripts && timeout 15m python3 track_changes.py "$DAY"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
