@@ -1,0 +1,14 @@
+name: Reach test (legal sources)
+on: workflow_dispatch
+permissions: {}
+jobs:
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Try the legal-news sources
+        run: |
+          for u in https://www.e-draft.am/ https://www.e-draft.am/projects https://www.src.am/am/showNewsPage/30 https://www.arlis.am/ https://www.parliament.am/; do
+            r=$(curl -s -o /tmp/b -w "%{http_code} %{time_total}s" -m 40 -A "Mozilla/5.0 (GnumnerAI)" "$u" || echo "curl-failed")
+            echo "$u -> $r, $(wc -c < /tmp/b 2>/dev/null || echo 0) bytes"
+          done
