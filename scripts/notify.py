@@ -124,6 +124,10 @@ T = {
  "inv": {"hy": "Հրավերը", "ru": "Приглашение", "en": "Invitation"},
  "cal": {"hy": "Ավելացնել օրացույցում", "ru": "В календарь", "en": "Add to calendar"},
  "track": {"hy": "Մասնակցում եմ (հիշեցում)", "ru": "Участвую (напомнить)", "en": "I'm bidding (remind me)"},
+ "b_track": {"hy": "Մասնակցում եմ", "ru": "Участвую", "en": "I'm bidding"},
+ "b_prices": {"hy": "Նախկին գներ", "ru": "Прошлые цены", "en": "Past prices"},
+ "b_ask": {"hy": "Հարց AI-ին", "ru": "Вопрос ИИ", "en": "Ask AI"},
+ "b_open": {"hy": "Հրավերը", "ru": "Приглашение", "en": "Invitation"},
  "dl": {"hy": "Վերջնաժամկետ՝", "ru": "Срок подачи:", "en": "Deadline:"},
  "cal_title": {"hy": "Վերջնաժամկետ՝", "ru": "Срок подачи:", "en": "Deadline:"},
  "n_dl": {"hy": "{n} վերջնաժամկետ վաղը", "ru": "сроков завтра: {n}", "en": "{n} deadline(s) tomorrow"},
@@ -641,12 +645,27 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=(), 
     return subject, body, "\n".join(text), unsub
 
 
+TG_EACH = 25   # notices sent as separate messages with buttons; the rest are packed together as before
+
+
+def tg_buttons(t, lang, watch=False):
+    """URL buttons under one notice (no bot server needed: each opens the right page of the site)."""
+    row1 = [{"text": "🔔 " + tr("b_track", lang), "url": track_link(t, lang)}] if not watch else []
+    row1.append({"text": ("📊 " + tr("b_prices", lang)) if t.get("hint") else ("🤖 " + tr("b_ask", lang)),
+                 "url": notice_link(t, lang) + ("#past" if t.get("hint") else "")})
+    row2 = [{"text": "📄 " + tr("b_open", lang), "url": t.get("url") or notice_link(t, lang)}]
+    if t.get("hint"): row2.append({"text": "🤖 " + tr("b_ask", lang), "url": notice_link(t, lang)})
+    return [row1, row2]
+
+
 def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, private=(), legal=()):
-    blocks = []
+    """First message: date, count, reminders and partner alerts. Then one message per notice with buttons
+    (silent, so the phone rings once), then private tenders / legal changes / expected purchases and the sign-off."""
+    pre, post, notes = [], [], []
     if reminders:
-        blocks.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
+        pre.append(f"<b>{tr('tomorrow', lang)}</b>\n" + "\n".join(f'• <a href="{e(r["url"])}">{e(r["subj"])}</a> — {e(r["dl"])}' for r in reminders))
     if alerts:
-        blocks.append(f"<b>{tr('bl_short', lang)}</b>\n" + "\n".join("• " + e(a) for a in alerts))
+        pre.append(f"<b>{tr('bl_short', lang)}</b>\n" + "\n".join("• " + e(a) for a in alerts))
     i = 0
     for label, items, *_ in groups:
         for t in items:
@@ -664,22 +683,33 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, p
             if not watch and hint_tg(t, lang): line += f"\n{hint_tg(t, lang)}"
             vd = verdict(t, lang, watch)
             if vd and t.get("note"): line += f"\n\n⚠️ <b>{vd[0]}:</b> {e(t.get(f'note_{lang}') or t['note'])}"
-            line += f'\n\n<a href="{e(notice_link(t, lang))}">{tr("ask", lang)}</a>'
-            if not watch: line += f'\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
-            blocks.append(line)
+            if i <= TG_EACH:
+                notes.append({"t": line[:4000], "kb": tg_buttons(t, lang, watch), "q": True})
+            else:   # very long days: the rest packed as before, with text links
+                line += f'\n\n<a href="{e(notice_link(t, lang))}">{tr("ask", lang)}</a>'
+                if not watch: line += f'\n🔔 <a href="{e(track_link(t, lang))}">{tr("track", lang)}</a>'
+                post.append(line)
     if private:
-        blocks.append(f"<b>{tr('p_head', lang)}</b>")
-        blocks += [private_tg(p, lang) for p in private]
-        blocks[-1] += f"\n\n<i>{e(tr('p_note', lang))}</i>"
+        post.append(f"<b>{tr('p_head', lang)}</b>")
+        post += [private_tg(p, lang) for p in private]
+        post[-1] += f"\n\n<i>{e(tr('p_note', lang))}</i>"
     if legal:
         for k, x in enumerate(legal):   # one block per item so long recaps split cleanly into Telegram messages
-            blocks.append((f"⚖️ <b>{tr('lg_h', lang)}</b>\n\n" if k == 0 else "") + ("🔴 " if x.get("importance") == 3 else "• ")
-                          + f'<a href="{e(x["url"])}">{e(x["title"][:160])}</a>' + (f"\n{e(x['summary_hy'][:400])}" if x.get("summary_hy") else ""))
+            post.append((f"⚖️ <b>{tr('lg_h', lang)}</b>\n\n" if k == 0 else "") + ("🔴 " if x.get("importance") == 3 else "• ")
+                        + f'<a href="{e(x["url"])}">{e(x["title"][:160])}</a>' + (f"\n{e(x['summary_hy'][:400])}" if x.get("summary_hy") else ""))
     if soon:
-        blocks.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
+        post.append(f"<b>{tr('soon_h', lang)}</b>\n" + "\n".join(f'• {e(x["name"][:60])} — {e(x["buyer"][:50])} ({tr("prev", lang)} {x["last"]})' for x in soon))
     n = len({nkey(t) for g in groups for t in g[1]})
-    head = f"<b>{e(BRAND)}</b> · {fmt_day(DAY, lang)}\n📬 {tr('n_new', lang, n=n)}" + SEP
-    return pack_tg(head, blocks, "\n\n" + e(regards_text(lang)))
+    head = f"<b>{e(BRAND)}</b> · {fmt_day(DAY, lang)}\n📬 {tr('n_new', lang, n=n)}"
+    tail = "\n\n" + e(regards_text(lang))
+    if not notes:   # nothing with buttons: the old single packed message
+        return pack_tg(head + SEP, pre + post, tail)
+    first = pack_tg(head + (SEP if pre else ""), pre, "") if pre else [head]
+    last = pack_tg("", post, tail) if post else [tail.strip()]
+    return first + notes + last
+
+
+def tg_text(m): return m["t"] if isinstance(m, dict) else m
 
 
 SEP = "\n\n━━━━━━━━━━━━\n\n"
@@ -824,8 +854,11 @@ def send_tg(chat, msgs):
         sent = False
         for i in range(3):   # retry dropped connections and Telegram rate limits instead of crashing the run
             try:
-                r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=60,
-                                  json={"chat_id": chat, "text": m, "parse_mode": "HTML", "disable_web_page_preview": True})
+                body = {"chat_id": chat, "text": tg_text(m), "parse_mode": "HTML", "disable_web_page_preview": True}
+                if isinstance(m, dict):
+                    if m.get("kb"): body["reply_markup"] = {"inline_keyboard": m["kb"]}
+                    if m.get("q"): body["disable_notification"] = True
+                r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=60, json=body)
             except requests.RequestException as ex:
                 print("telegram", type(ex).__name__, str(ex)[:120].replace(TG or "-", "***"), file=sys.stderr); time.sleep(5 * (i + 1)); continue
             if r.status_code < 300: sent = True; break
@@ -834,6 +867,8 @@ def send_tg(chat, msgs):
                 try: wait = int(r.json().get("parameters", {}).get("retry_after", 5))
                 except Exception: wait = 5
                 time.sleep(min(wait, 60)); continue
+            if r.status_code == 400 and "reply_markup" in body:   # a button Telegram refused: send the notice without buttons
+                body.pop("reply_markup"); m = {"t": tg_text(m)}; continue
             break   # 400/403: wrong chat or bot blocked - retrying will not help
         ok = ok and sent
         time.sleep(0.2)
@@ -984,7 +1019,8 @@ def main():
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
             if DRY:
-                open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
+                open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(
+                    tg_text(m) + ("\n[" + " | ".join(b["text"] for r in m["kb"] for b in r) + "]" if isinstance(m, dict) else "") for m in msgs))
             elif TG:
                 ok = send_tg(s["telegram_chat_id"], msgs) and ok; stats["telegram"] += 1
         # consultant: each client that asked for it gets their own copy, from the consultant
