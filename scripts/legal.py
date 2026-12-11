@@ -188,6 +188,8 @@ def collect():
         return
     if items: sb_upsert(items)
     rel = [x for x in items if x.get("relevant")]
+    proc = [x for x in rel if "procurement" in (x.get("topics") or []) and (x.get("importance") or 0) >= 2]
+    if proc: alert_procurement(proc)
     print(f"stored {len(items)} items, relevant {len(rel)}")
     for x in rel: print(" +", x["source"], x["ext_id"], x["importance"], ",".join(x["topics"]), x["title"][:90])
 
@@ -208,6 +210,21 @@ def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e
                     + (f'<div style="font-size:12px;color:{violet};margin-top:2px">{e(tps)}</div>' if tps else '') +
                     f'<p style="margin:6px 0 0;font-size:14px;line-height:1.5">{e(x.get("summary_hy") or "")}</p></div></td></tr>')
     return f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table>'
+
+
+def alert_procurement(items):
+    """New procurement-law drafts or SRC news: tell the admins at once (the product itself depends on these rules)."""
+    try:
+        sys.argv = ["notify.py", dt.date.today().isoformat()]
+        import notify as N
+        inner = N.section(f"Գնումների ոլորտի նոր նախագծեր և փոփոխություններ ({len(items)})", block_html(items))
+        body = N.shell("hy", "Գնումների օրենսդրություն. նոր նախագիծ", "Ստուգեք՝ արդյոք պետք է թարմացնել GnumnerAI-ը", inner, "GnumnerAI · ադմինի ծանուցում")
+        txt = "\n\n".join(f"{x['title']}\n{x.get('summary_hy') or ''}\n{x['url']}" for x in items)
+        for a in [a.strip() for a in os.environ.get("ADMIN_EMAIL", "").split(",") if a.strip()]:
+            N.send_mail(a, f"GnumnerAI · Գնումների օրենսդրություն. {len(items)} նոր նախագիծ", body, txt, f"{N.site('hy')}/admin.html")
+        print("procurement alert sent:", len(items))
+    except Exception as ex:
+        print("procurement alert failed:", ex, file=sys.stderr)
 
 
 def preview(days=7):
