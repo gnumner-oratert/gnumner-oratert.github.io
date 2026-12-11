@@ -142,6 +142,7 @@ T = {
  "subject": {"hy": "Գնումներ՝ {d}", "ru": "Закупки за {d}", "en": "Tenders, {d}"},
  "lg_h": {"hy": "Օրենսդրական փոփոխություններ", "ru": "Изменения законодательства", "en": "Legal and tax changes"},
  "lg_s": {"hy": "{n} օրենսդրական փոփոխություն", "ru": "изменений законодательства: {n}", "en": "{n} legal change(s)"},
+ "lg_greet": {"hy": "Հարգելի՜ գործընկեր, ներկայացնում ենք հաշվապահներին վերաբերող օրենսդրական փոփոխությունները։", "ru": "Уважаемый коллега, направляем изменения законодательства, важные для бухгалтеров.", "en": "Dear colleague, here are the legal changes that matter to accountants."},
  "lg_note": {"hy": "e-draft.am-ի նախագծեր և ՊԵԿ-ի հրապարակումներ՝ ընտրված և ամփոփված AI-ով։ Թեմաները փոխում եք «Իմ էջում»։", "ru": "Проекты с e-draft.am и публикации КГД, отобраны и кратко изложены ИИ (на армянском). Темы меняются в «Моей странице».", "en": "Drafts from e-draft.am and State Revenue Committee news, selected and summarised by AI (in Armenian). Change topics on My page."},
  "h1": {"hy": "{d}՝ {n} նոր հայտարարություն", "ru": "{d}: новых объявлений — {n}", "en": "{d}: {n} new notice(s)"},
  "trial_ends": {"hy": "Փորձաշրջանը", "ru": "Пробный период", "en": "Your trial"},
@@ -947,12 +948,7 @@ def main():
                     deliver(c["email"], subj, body, text, f"mailto:{s['email']}?subject=unsubscribe", f"{s['id']}.report.{c['id']}",
                             sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
 
-        pro = s.get("plan") in ("consult_pro", "consult_pro_y")
-        legal = []
-        if s.get("plan") in CONSULT and (pro or TODAY.weekday() == 0):   # PRO daily, Խորհրդատու on Mondays
-            mine_t = set(s.get("legal_topics") or [])
-            legal = [x for x in legal_all if x["id"] > (s.get("legal_last_id") or 0) and mine_t & set(x.get("topics") or [])][:15]
-        r = render(s, state, groups, rem, alerts, sn, private=mine_p, legal=legal)
+        r = render(s, state, groups, rem, alerts, sn, private=mine_p)
         if not r:
             stats["empty"] += 1; log.append((s, "empty", 0, ""))
             # trial users get a short "nothing today" note so a quiet day does not look like a broken service
@@ -981,7 +977,7 @@ def main():
                 ok = deliver(to, subject, body, text, unsub, f"{s['id']}{'.cc' + str(i) if i else ''}") and ok
             stats["mail"] += ok
         if s.get("telegram_chat_id"):
-            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p, legal=legal)
+            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p)
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
             if DRY:
@@ -990,12 +986,9 @@ def main():
                 ok = send_tg(s["telegram_chat_id"], msgs) and ok; stats["telegram"] += 1
         # consultant: each client that asked for it gets their own copy, from the consultant
         for (label, items, cats, c) in groups[1:]:
-            if not c.get("email"): continue
-            its = items if c.get("send_copy") else []
-            lg = [x for x in legal if pro and c.get("legal_copy") and set(c.get("legal_topics") or []) & set(x.get("topics") or [])]
-            if not (its or lg): continue
+            if not (items and c.get("send_copy") and c.get("email")): continue
             cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "paid_until": "2999-12-31"}
-            cr = render(cs, "active", [("", its, cats, c)], [], partner_alerts(c, bl, lang) if its else [], [], copy_by=s.get("company") or BRAND, legal=lg)
+            cr = render(cs, "active", [("", items, cats, c)], [], partner_alerts(c, bl, lang), [], copy_by=s.get("company") or BRAND)
             if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
                               sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
@@ -1006,13 +999,12 @@ def main():
             for p in mine_p: p_sent[p["id"]] += 1
             keys = sorted((done or set()) | new_keys)
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
-            if legal:
-                try: sb_patch(f"subscribers?id=eq.{s['id']}", {"legal_last_id": max(x["id"] for x in legal)})
-                except Exception as ex: print("legal_last_id:", ex, file=sys.stderr)
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
         else:
             stats["failed"] += 1
         time.sleep(0.3)
+    if legal_all and not TEST:
+        stats["legal"] = send_legal(subs, clients, legal_all, deliver)
     print("notify", DAY, len(notices), "notices", stats)
     if privs and not (DRY or TEST):
         for pid, k in p_sent.items():   # private_submissions.py then tells the buyer how many suppliers got it
@@ -1023,6 +1015,74 @@ def main():
         try: admin_report(log, stats, notices, subs)
         except Exception as ex: print("admin report:", ex, file=sys.stderr)   # the report must never fail the run
     return 0
+
+
+def legal_for(s, legal_all):
+    """Legal changes due today for one subscriber: Խորհրդատու PRO daily, Խորհրդատու on Mondays (all chosen topics);
+    every other plan only important procurement-law changes."""
+    plan = s.get("plan")
+    if plan in WATCH: return []
+    last = s.get("legal_last_id") or 0
+    if plan in CONSULT:
+        if plan not in ("consult_pro", "consult_pro_y") and TODAY.weekday() != 0: return []
+        mine = set(s.get("legal_topics") or [])
+        return [x for x in legal_all if x["id"] > last and mine & set(x.get("topics") or [])][:15]
+    if "procurement" not in (s.get("legal_topics") or ["procurement"]): return []
+    return [x for x in legal_all if x["id"] > last and "procurement" in (x.get("topics") or []) and x.get("importance") == 3][:5]
+
+
+def legal_mail(s, items, copy_by=None):
+    import legal as LG
+    lang = lang_of(s)
+    weekly = s.get("plan") in ("consult", "consult_y") and not copy_by
+    h1 = tr("lg_h", lang)
+    sub = e(s.get("company") or "") + (" · " + ("շաբաթվա ամփոփում" if lang == "hy" else "итоги недели" if lang == "ru" else "weekly recap") if weekly else "")
+    inner = LG.block_html(items) + ("" if copy_by else f'<p style="margin:10px 0 0;font-size:12px;color:{MUTE}">{e(tr("lg_note", lang))}</p>')
+    acc = f"{site(lang)}/account.html"
+    unsub = f"{site(lang)}/unsub.html?t={s['unsub_token']}" if not copy_by else f"mailto:{s.get('reply_to', '')}?subject=unsubscribe"
+    foot = e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)
+    body = shell(lang, h1, sub, inner, foot, tr("lg_greet", lang))
+    subject = f"{BRAND} · {h1} · {fmt_day(str(TODAY), lang)}" + (f" · {len(items)}" if len(items) > 1 else "")
+    text = "\n\n".join([subject] + [f"{x['title']}\n{x.get('summary_hy') or ''}\n{x['url']}" for x in items] + [regards_text(lang)])
+    return subject, body, text, unsub
+
+
+def legal_tg(items, lang):
+    blocks = [("🔴 " if x.get("importance") == 3 else "• ") + f'<a href="{e(x["url"])}">{e(x["title"][:160])}</a>'
+              + (f"\n{e(x['summary_hy'][:400])}" if x.get("summary_hy") else "") for x in items]
+    return pack_tg(f"⚖️ <b>{e(tr('lg_h', lang))}</b> · {fmt_day(str(TODAY), lang)}" + SEP, blocks, "\n\n" + e(regards_text(lang)))
+
+
+def send_legal(subs, clients, legal_all, deliver):
+    """Separate e-mail / Telegram message with legal changes, so they never mix with the tender alert."""
+    n = 0
+    for s in subs:
+        if effective(s) in ("paused", "expired", "blocked"): continue
+        items = legal_for(s, legal_all)
+        if not items: continue
+        lang = lang_of(s)
+        ok = True
+        try:
+            subj, body, text, unsub = legal_mail(s, items)
+            if s.get("email_on", True): ok = deliver(s["email"], subj, body, text, unsub, f"{s['id']}.legal") and ok
+            if s.get("telegram_chat_id"):
+                msgs = legal_tg(items, lang)
+                if DRY: open(os.path.join("out_mail", f"{s['id']}.legal.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
+                elif TG: ok = send_tg(s["telegram_chat_id"], msgs) and ok
+            if s.get("plan") in ("consult_pro", "consult_pro_y"):   # PRO: copies to the clients who asked for them, by their topics
+                for c in [c for c in clients if c["owner"] == s["id"] and c.get("legal_copy") and c.get("email")]:
+                    ci = [x for x in items if set(c.get("legal_topics") or []) & set(x.get("topics") or [])]
+                    if not ci: continue
+                    cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "plan": s.get("plan")}
+                    cj, cb, ct, cu = legal_mail(cs, ci, copy_by=s.get("company") or BRAND)
+                    deliver(c["email"], cj, cb, ct, cu, f"{s['id']}.legal.{c['id']}", sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
+            n += 1
+            if ok and not DRY:
+                sb_patch(f"subscribers?id=eq.{s['id']}", {"legal_last_id": max(x["id"] for x in items)})
+        except Exception as ex:
+            print("legal send", s.get("pay_code") or s["id"], ex, file=sys.stderr)
+        time.sleep(0.3)
+    return n
 
 
 def admin_report(log, stats, notices, subs):
