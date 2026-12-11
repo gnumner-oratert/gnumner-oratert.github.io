@@ -20,6 +20,7 @@ SKEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 MODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"
 EDRAFT = "https://www.e-draft.am"
+ARLIS = "https://www.arlis.am"
 SRC = "https://www.src.am"
 UA = {"User-Agent": "Mozilla/5.0 (GnumnerAI legal monitor)"}
 FIRST_RUN_BACK = 80        # e-draft projects to look back on the very first run (~1 week)
@@ -116,6 +117,52 @@ def collect_edraft():
     return out
 
 
+# ---------- arlis.am (adopted and published acts) ----------
+ARLIS_LOCAL = re.compile(r"ԵՐԵՎԱՆ|ՔԱՂԱՔԱՊԵՏ|ԱՎԱԳԱՆԻ|ՀԱՄԱՅՆՔ|ՄԱՐԶՊԵՏ", re.I)
+
+
+def arlis_top():
+    r = get(f"{ARLIS}/hy/")
+    ids = [int(x) for x in re.findall(r"/hy/acts/(\d+)/latest", r.text)] if r is not None and r.ok else []
+    return max(ids) if ids else None
+
+
+def arlis_item(aid):
+    r = get(f"{ARLIS}/hy/acts/{aid}/latest")
+    if r is None or r.status_code != 200: return None
+    h = r.text
+    m = re.search(r'<div class="act-info__title[^"]*">(.*?)</div>', h, re.S)
+    if not m: return None
+    info = {text(k): text(v) for k, v in re.findall(r'<div class="act-info__label[^"]*">(.*?)</div>\s*<div class="act-info__value[^"]*">(.*?)</div>', h, re.S)}
+    i = h.find('class="act-block__section')
+    body = text(h[i:i + 12000].split(">", 1)[-1]) if i >= 0 else ""   # nested divs: strip tags from a slice instead
+    org = info.get("Ընդունող մարմին", "")
+    return dict(source="arlis", ext_id=str(aid), ext_num=aid, url=f"{ARLIS}/hy/acts/{aid}", title=text(m.group(1))[:500],
+                kind=(info.get("Տիպ", "") + (" " + info.get("Համար", "") if info.get("Համար") else ""))[:80], area="", agency=org[:200],
+                start_date=ddmmyyyy(info.get("Ուժի մեջ մտնելու ամսաթիվ", "")), end_date=None,
+                published=ddmmyyyy(info.get("Ընդունման ամսաթիվ", "")), descr=body[:3000], tags=[])
+
+
+def collect_arlis():
+    """Act ids are roughly sequential but not strictly in publishing order: rescan a window behind the last id
+    and skip ids already stored."""
+    top = arlis_top()
+    if not top: print("arlis.am: home page unavailable", file=sys.stderr); return []
+    last = last_id("arlis") or top - 120
+    lo, hi = max(last - 150, top - 600), top + 25
+    have = set()
+    if not DRY:
+        have = {int(r["ext_id"]) for r in sb_get(f"legal_items?select=ext_id&source=eq.arlis&ext_num=gte.{lo}")}
+    out, seen = [], 0
+    for aid in range(lo, hi + 1):
+        if aid in have: continue
+        it = arlis_item(aid); seen += 1
+        if it: out.append(it)
+        if len(out) >= 250: break
+    print(f"arlis.am: ids {lo}..{hi}, {seen} fetched, {len(out)} acts")
+    return out
+
+
 # ---------- src.am ----------
 def collect_src():
     r = get(f"{SRC}/am/getNews1", params=dict(page=1, currentPage=1, perPage=30, start="", end="", searchWord="", lang="am"),
@@ -137,6 +184,7 @@ def collect_src():
 
 # ---------- AI ----------
 PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
+Items come from e-draft.am (drafts in public discussion), src.am (State Revenue Committee news) and arlis.am (acts already adopted and published: laws, government decisions, ministerial orders; "-Ա" acts are individual decisions and are rarely relevant).
 For every item decide:
 - rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
 - topics: subset of ["tax","labor","accounting","customs","procurement","social","business"]
@@ -174,12 +222,14 @@ def judge(items):
 
 
 def collect():
-    items = collect_edraft() + collect_src()
+    items = collect_edraft() + collect_src() + collect_arlis()
     for x in items:
         x.setdefault("relevant", None); x.setdefault("topics", []); x.setdefault("importance", None)
         x.setdefault("summary_hy", ""); x.setdefault("ai", False)
         if x["source"] == "edraft" and community_noise(x):
             x.update(relevant=False, ai=False)
+        if x["source"] == "arlis" and ARLIS_LOCAL.search(x["agency"]):
+            x.update(relevant=False, ai=False)   # local councils and Yerevan acts
     judge([x for x in items if x["relevant"] is None])
     for x in items:
         x["collected"] = dt.date.today().isoformat()
@@ -199,13 +249,14 @@ def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e
     rows = []
     for x in items:
         tps = " · ".join(TOPICS[t] for t in x.get("topics") or [] if t in TOPICS)
-        src = "e-draft.am, քննարկում" if x["source"] == "edraft" else "ՊԵԿ"
+        src = {"edraft": "Նախագիծ · e-draft.am", "arlis": "Ընդունված ակտ · arlis.am"}.get(x["source"], "ՊԵԿ")
         when = ""
         if x.get("end_date"): when = f" · առաջարկներ մինչև {x['end_date'][8:10]}.{x['end_date'][5:7]}"
+        if x["source"] == "arlis" and x.get("start_date"): when = f" · ուժի մեջ՝ {x['start_date'][8:10]}.{x['start_date'][5:7]}.{x['start_date'][:4]}"
         edge = red if x.get("importance") == 3 else violet
         rows.append(f'<tr><td style="padding:12px 0;border-bottom:1px solid {rule}">'
                     f'<div style="border-left:3px solid {edge};padding-left:12px">'
-                    f'<div style="font-size:12px;color:{mute}">{e(src)}{(" · " + e(x["agency"])) if x.get("agency") and x["source"] == "edraft" else ""}{e(when)}</div>'
+                    f'<div style="font-size:12px;color:{mute}">{e(src)}{(" · " + e(x["agency"])) if x.get("agency") and x["source"] != "src" else ""}{e(when)}</div>'
                     f'<a href="{e(x["url"])}" style="color:{ink};font-weight:700;font-size:15px;text-decoration:none">{e(x["title"])}</a>'
                     + (f'<div style="font-size:12px;color:{violet};margin-top:2px">{e(tps)}</div>' if tps else '') +
                     f'<p style="margin:6px 0 0;font-size:14px;line-height:1.5">{e(x.get("summary_hy") or "")}</p></div></td></tr>')

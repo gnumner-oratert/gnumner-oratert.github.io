@@ -847,7 +847,7 @@ def main():
     legal_all = []
     if not LOCAL:
         try:   # legal changes for consultant plans (legal.py collects them at 06:13)
-            legal_all = sb_get("legal_items?select=id,source,url,title,agency,end_date,topics,importance,summary_hy"
+            legal_all = sb_get("legal_items?select=id,source,url,title,agency,start_date,end_date,topics,importance,summary_hy"
                                f"&relevant=is.true&importance=gte.2&collected=gte.{TODAY - dt.timedelta(days=8)}&order=importance.desc,id.desc&limit=80")
         except Exception as ex: print("legal items:", ex, file=sys.stderr)
     # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
