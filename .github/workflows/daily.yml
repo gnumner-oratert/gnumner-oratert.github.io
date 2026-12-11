@@ -92,7 +92,7 @@ jobs:
         continue-on-error: true
         run: |
           cd scripts
-          python3 blacklist.py
+          python3 blacklist.py || echo "blacklist: gnumner.minfin.am unreachable, keeping the previous list"
           timeout 40m python3 prices.py update 40
           python3 prices.py publish
 
