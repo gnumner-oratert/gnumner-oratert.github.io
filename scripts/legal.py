@@ -1,0 +1,237 @@
+"""Legal and regulatory changes for accountants (Խորհրդատու plans).
+
+Sources
+  e-draft.am   draft laws and government decisions put up for public discussion (sequential project ids)
+  src.am       State Revenue Committee news (JSON API behind the news page)
+
+Each new item is judged by Claude: is it relevant to an accountant / tax or procurement consultant,
+which topics it touches (tax, labor, accounting, customs, procurement, social, business), how important it is,
+and a 2-3 sentence plain-Armenian summary. Results go to the Supabase table legal_items.
+
+usage:
+  python3 legal.py collect            fetch new items, judge them, store them
+  python3 legal.py preview [days]     e-mail the admins the relevant items of the last N days (default 7)
+"""
+import datetime as dt, html, json, os, re, sys, time
+import requests
+
+SB = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SKEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
+KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+MODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"
+EDRAFT = "https://www.e-draft.am"
+SRC = "https://www.src.am"
+UA = {"User-Agent": "Mozilla/5.0 (GnumnerAI legal monitor)"}
+FIRST_RUN_BACK = 80        # e-draft projects to look back on the very first run (~1 week)
+MAX_PER_RUN = 120
+TOPICS = {"tax": "Հարկեր", "labor": "Աշխատանքային", "accounting": "Հաշվապահություն և հաշվետվություն",
+          "customs": "Մաքսային", "procurement": "Գնումներ", "social": "Սոցիալական վճարներ", "business": "Բիզնես և լիցենզիաներ"}
+
+S = requests.Session(); S.headers.update(UA)
+
+
+def get(url, **kw):
+    for i in range(4):
+        try:
+            r = S.get(url, timeout=60, **kw)
+            if r.status_code < 500: return r
+        except requests.RequestException as ex:
+            print("get", url, type(ex).__name__, file=sys.stderr)
+        time.sleep(3 + 4 * i)
+    return None
+
+
+def text(s):
+    s = re.sub(r"<br\s*/?>|</p>", "\n", s or "", flags=re.I)
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s))
+    return re.sub(r"[ \t\xa0]+", " ", re.sub(r"\n\s*\n+", "\n", s)).strip()
+
+
+def ddmmyyyy(s):
+    m = re.match(r"(\d{2})[.-](\d{2})[.-](\d{4})", s or "")
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else None
+
+
+# ---------- Supabase ----------
+def H(): return {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
+def sb_get(path):
+    r = requests.get(f"{SB}/rest/v1/{path}", timeout=60, headers=H()); r.raise_for_status(); return r.json()
+def sb_upsert(rows):
+    for i in range(0, len(rows), 50):
+        r = requests.post(f"{SB}/rest/v1/legal_items?on_conflict=source,ext_id", timeout=60, json=rows[i:i + 50],
+                          headers={**H(), "Prefer": "resolution=merge-duplicates"})
+        r.raise_for_status()
+
+
+DRY = False
+def last_id(source):
+    if DRY: return None
+    rows = sb_get(f"legal_items?select=ext_num&source=eq.{source}&order=ext_num.desc&limit=1")
+    return rows[0]["ext_num"] if rows else None
+
+
+# ---------- e-draft.am ----------
+def edraft_max():
+    r = get(f"{EDRAFT}/projects")
+    ids = [int(x) for x in re.findall(r"/projects/(\d+)", r.text)] if r is not None and r.ok else []
+    return max(ids) if ids else None
+
+
+def edraft_item(pid):
+    r = get(f"{EDRAFT}/projects/{pid}")
+    if r is None or r.status_code != 200: return None
+    h = r.text
+    m = re.search(r'<h1[^>]*inner-title[^>]*>(.*?)</h1>', h, re.S)
+    if not m: return None
+    meta = {}
+    for lab, body in re.findall(r'<p class="font-bold sub-title">\s*(.*?)\s*</p>(.*?)</li>', h, re.S):
+        meta[text(lab)] = text(body)
+    dates = re.findall(r"\d{2}\.\d{2}\.\d{4}", meta.get("Տևողություն", ""))
+    desc = re.search(r'<div class="static-content[^"]*">(.*?)</div>', h, re.S)
+    tb = re.search(r'class="tag-block"(.*?)</ul>', h, re.S)
+    tags = [text(t).lstrip("#") for t in re.findall(r"<li[^>]*>(.*?)</li>", tb.group(1), re.S)] if tb else []
+    return dict(source="edraft", ext_id=str(pid), ext_num=pid, url=f"{EDRAFT}/projects/{pid}", title=text(m.group(1))[:500],
+                kind=meta.get("Տեսակ", "")[:80], area=meta.get("Ոլորտ", "")[:200], agency=meta.get("Գերատեսչություն", "")[:200],
+                start_date=ddmmyyyy(dates[0]) if dates else None, end_date=ddmmyyyy(dates[1]) if len(dates) > 1 else None,
+                published=ddmmyyyy(dates[0]) if dates else None,
+                descr=text(desc.group(1))[:3000] if desc else "", tags=[t.strip() for t in tags][:12])
+
+
+def community_noise(it):
+    """Community budgets and local council decisions are a large share of e-draft and never matter to accountants."""
+    t = it["title"].upper()
+    return ("ՀԱՄԱՅՆՔԻ" in t and re.search(r"ԲՅՈՒՋԵ|ԱՎԱԳԱՆՈՒ|ՏԵՂԱԿԱՆ ՏՈՒՐՔ|ՎԱՐՁԱՎՃԱՐ", t)) or "ՏԻՄ" in [x.upper() for x in it.get("tags", [])]
+
+
+def collect_edraft():
+    top = edraft_max()
+    if not top: print("e-draft: list page unavailable", file=sys.stderr); return []
+    start = (last_id("edraft") or top - FIRST_RUN_BACK) + 1
+    out, misses = [], 0
+    for pid in range(start, min(top, start + MAX_PER_RUN - 1) + 1):
+        it = edraft_item(pid)
+        if not it: misses += 1; continue
+        out.append(it)
+    print(f"e-draft: ids {start}..{top}, {len(out)} read, {misses} missing")
+    return out
+
+
+# ---------- src.am ----------
+def collect_src():
+    r = get(f"{SRC}/am/getNews1", params=dict(page=1, currentPage=1, perPage=30, start="", end="", searchWord="", lang="am"),
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"})
+    try: data = r.json().get("data", []) if r is not None else []
+    except ValueError: data = []
+    if not data: print("src.am: news API unavailable", file=sys.stderr); return []
+    since = last_id("src") or 0
+    out = []
+    for n in data:
+        if int(n["id"]) <= since: continue
+        out.append(dict(source="src", ext_id=str(n["id"]), ext_num=int(n["id"]), url=f"{SRC}/am/getNews/{n['id']}",
+                        title=text(n.get("title_am"))[:500], kind="ՊԵԿ նորություն", area="", agency="Պետական եկամուտների կոմիտե",
+                        start_date=None, end_date=None, published=(n.get("date") or "")[:10] or None,
+                        descr=text(n.get("desc_am"))[:3000], tags=[]))
+    print(f"src.am: {len(out)} new (after id {since})")
+    return out
+
+
+# ---------- AI ----------
+PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
+For every item decide:
+- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget and personnel appointments are NOT relevant.
+- topics: subset of ["tax","labor","accounting","customs","procurement","social","business"]
+- imp: 1 (minor or technical), 2 (useful to know), 3 (important: many businesses must act or rates/deadlines change)
+- sum: 2-3 short sentences in plain Armenian: what changes, for whom, from when (if stated). Do not invent facts that are not in the text. Empty string if rel is false.
+Answer ONLY with a JSON array: [{"i":0,"rel":true,"topics":["tax"],"imp":2,"sum":"..."}, ...] with one object per item, same i."""
+
+
+def judge(items):
+    if not KEY:
+        print("no ANTHROPIC_API_KEY: items stored without AI judgement", file=sys.stderr); return
+    for b in range(0, len(items), 12):
+        batch = items[b:b + 12]
+        body = [dict(i=i, source=x["source"], type=x["kind"], area=x["area"], agency=x["agency"], title=x["title"],
+                     tags=x.get("tags", []), text=x["descr"][:1800]) for i, x in enumerate(batch)]
+        for attempt in range(3):
+            try:
+                res = requests.post("https://api.anthropic.com/v1/messages", timeout=180, headers={
+                    "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                    json=dict(model=MODEL, max_tokens=6000, system=[{"type": "text", "text": PROMPT, "cache_control": {"type": "ephemeral"}}],
+                              messages=[{"role": "user", "content": json.dumps(body, ensure_ascii=False)}]))
+                res.raise_for_status()
+                txt = "".join(c.get("text", "") for c in res.json().get("content", []) if c.get("type") == "text")
+                arr = json.loads(re.search(r"\[.*\]", txt, re.S).group(0))
+                for a in arr:
+                    x = batch[int(a["i"])]
+                    x["relevant"] = bool(a.get("rel"))
+                    x["topics"] = [t for t in a.get("topics", []) if t in TOPICS]
+                    x["importance"] = max(1, min(3, int(a.get("imp") or 1)))
+                    x["summary_hy"] = (a.get("sum") or "").strip()[:900]
+                    x["ai"] = True
+                break
+            except Exception as ex:
+                print("claude error:", str(ex)[:200], file=sys.stderr); time.sleep(8 * (attempt + 1))
+
+
+def collect():
+    items = collect_edraft() + collect_src()
+    for x in items:
+        x.setdefault("relevant", None); x.setdefault("topics", []); x.setdefault("importance", None)
+        x.setdefault("summary_hy", ""); x.setdefault("ai", False)
+        if x["source"] == "edraft" and community_noise(x):
+            x.update(relevant=False, ai=False)
+    judge([x for x in items if x["relevant"] is None])
+    for x in items:
+        x["collected"] = dt.date.today().isoformat()
+    if DRY:
+        for x in items: print(json.dumps({k: x[k] for k in ("source", "ext_id", "kind", "agency", "area", "start_date", "end_date", "tags", "relevant", "importance", "topics", "title", "summary_hy")}, ensure_ascii=False))
+        return
+    if items: sb_upsert(items)
+    rel = [x for x in items if x.get("relevant")]
+    print(f"stored {len(items)} items, relevant {len(rel)}")
+    for x in rel: print(" +", x["source"], x["ext_id"], x["importance"], ",".join(x["topics"]), x["title"][:90])
+
+
+# ---------- e-mail block (also used by notify.py) ----------
+def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e", violet="#4b3aa8", rule="#e4e7ee"):
+    rows = []
+    for x in items:
+        tps = " · ".join(TOPICS[t] for t in x.get("topics") or [] if t in TOPICS)
+        src = "e-draft.am, քննարկում" if x["source"] == "edraft" else "ՊԵԿ"
+        when = ""
+        if x.get("end_date"): when = f" · առաջարկներ մինչև {x['end_date'][8:10]}.{x['end_date'][5:7]}"
+        edge = red if x.get("importance") == 3 else violet
+        rows.append(f'<tr><td style="padding:12px 0;border-bottom:1px solid {rule}">'
+                    f'<div style="border-left:3px solid {edge};padding-left:12px">'
+                    f'<div style="font-size:12px;color:{mute}">{e(src)}{(" · " + e(x["agency"])) if x.get("agency") and x["source"] == "edraft" else ""}{e(when)}</div>'
+                    f'<a href="{e(x["url"])}" style="color:{ink};font-weight:700;font-size:15px;text-decoration:none">{e(x["title"])}</a>'
+                    + (f'<div style="font-size:12px;color:{violet};margin-top:2px">{e(tps)}</div>' if tps else '') +
+                    f'<p style="margin:6px 0 0;font-size:14px;line-height:1.5">{e(x.get("summary_hy") or "")}</p></div></td></tr>')
+    return f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table>'
+
+
+def preview(days=7):
+    since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
+    items = sb_get(f"legal_items?select=*&relevant=is.true&collected=gte.{since}&order=importance.desc,published.desc&limit=60")
+    allc = sb_get(f"legal_items?select=id&collected=gte.{since}")
+    sys.argv = ["notify.py", dt.date.today().isoformat()]
+    import notify as N
+    inner = N.section(f"Օրենսդրական փոփոխություններ ({len(items)})",
+                      block_html(items) if items else '<p style="margin:0">Այս ընթացքում հաշվապահներին վերաբերող նոր նախագիծ կամ փոփոխություն չի գտնվել։</p>')
+    note = (f'<p style="margin:14px 0 0;font-size:13px;color:{N.MUTE}">Փորձնական նամակ միայն ադմինի համար։ Ստուգվել է {len(allc)} նյութ '
+            f'(e-draft.am-ի նախագծեր և ՊԵԿ-ի նորություններ), AI-ն ընտրել է {len(items)}-ը։</p>')
+    body = N.shell("hy", "Օրենսդրական փոփոխություններ՝ հաշվապահների համար", f"Վերջին {days} օր", inner + note,
+                   "GnumnerAI · Խորհրդատու և Խորհրդատու PRO փաթեթների նոր բաժնի նախադիտում")
+    txt = "\n\n".join(f"{x['title']}\n{x.get('summary_hy') or ''}\n{x['url']}" for x in items)
+    to = [a.strip() for a in os.environ.get("ADMIN_EMAIL", "").split(",") if a.strip()]
+    for a in to:
+        ok = N.send_mail(a, f"GnumnerAI · Օրենսդրական փոփոխություններ (նախադիտում) · {len(items)}", body, txt, f"{N.site('hy')}/account.html")
+        print("preview to", a.split("@")[0][:3] + "…", "ok" if ok else "FAILED")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "collect"
+    if cmd == "dry": DRY = True; collect()
+    elif cmd == "collect": collect()
+    elif cmd == "preview": preview(int(sys.argv[2]) if len(sys.argv) > 2 else 7)
+    else: print(__doc__)
