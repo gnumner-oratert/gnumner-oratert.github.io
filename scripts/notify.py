@@ -556,7 +556,8 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     copy_by: consultant's company name when this is the copy sent to the client itself."""
     lang = lang_of(s)
     watch = s.get("plan") in WATCH
-    n = sum(len(g[1]) for g in groups)
+    uniq = {nkey(t): t for g in groups for t in g[1]}   # a notice that fits the consultant and a client is counted once
+    n = len(uniq)
     parts, subj_bits = [], []
     if reminders:
         subj_bits.append(tr("n_dl", lang, n=len(reminders)))
@@ -602,7 +603,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=()):
     orig = tr("orig", lang)
     if watch:
         dis = tr("w_dis", lang) + " " + tr("w_arch", lang, mon=f"{site(lang)}/monitor.html")
-    flagged = sum(1 for g in groups for t in g[1] if t.get("v") == "risk")
+    flagged = sum(1 for t in uniq.values() if t.get("v") == "risk")
     sub = e(s.get('company')) + (f' · <span style="color:{RED};font-weight:700">{tr("n_flag", lang, n=flagged)}</span>' if flagged and not watch else "")
     foot = ((e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub))
             + "<br>" + tr('src', lang, dis=dis) + ((' ' + orig) if orig else ''))
@@ -947,7 +948,7 @@ def main():
             continue
         subject, body, text, unsub = r
         if TEST: subject = "[Test] " + subject
-        n = sum(len(g[1]) for g in groups)
+        n = len({nkey(t) for g in groups for t in g[1]})
         ok = True
         if s.get("email_on", True):
             for i, to in enumerate(recipients(s)):
@@ -1007,7 +1008,8 @@ def admin_report(log, stats, notices, subs):
     sent, failed = by.get("sent", []), by.get("failed", [])
     if not (sent or failed or by.get("empty") or by.get("quiet")) and by.get("already"):
         print("admin report: everyone already had today's alert (backup run) - not sent again"); return
-    flagged = sum(1 for t in notices if t.get("v") in ("risk", "warn"))
+    flagged = sum(1 for t in notices if t.get("v") == "risk")
+    warned = sum(1 for t in notices if t.get("v") == "warn")
     t0, t1 = str(TODAY), str(TODAY + dt.timedelta(days=1))
     ending = lambda d: [name(s) for s in subs if s["id"] not in admin_ids and s.get("status") != "paused"
                         and not s.get("paid_until") and (s.get("trial_until") or "") == d]
@@ -1016,7 +1018,7 @@ def admin_report(log, stats, notices, subs):
     rows.append(("ok", f"Ծանուցում ստացել է՝ {len(sent)} բաժանորդ (էլ. փոստ՝ {sum('✉️' in x[3] for x in sent)}, Telegram՝ {sum('📲' in x[3] for x in sent)})"))
     rows += [("li", f"{name(x[0])} — {x[2]} հայտ. {x[3]}") for x in sent[:30]]
     dd = dt.date.fromisoformat(DAY[:10])
-    rows.append(("info", f"{MON['hy'][dd.month - 1].capitalize()} {dd.day}-ի հայտարարություններ՝ {len(notices)}, որից խտրական բնութագրով՝ {flagged}"))
+    rows.append(("info", f"{MON['hy'][dd.month - 1].capitalize()} {dd.day}-ի հայտարարություններ՝ {len(notices)}, որից խտրական բնութագրով՝ {flagged}" + (f", ուշադրության կետերով՝ {warned}" if warned else "")))
     if by.get("empty"): rows.append(("info", f"Նոր բան չկար իրենց ոլորտներում (չի ուղարկվել)՝ {len(by['empty'])}. " + ", ".join(name(x[0]) for x in by["empty"][:15])))
     if by.get("quiet"): rows.append(("info", f"Նոր բան չկար, ստացել են «այսօր նոր հայտարարություն չկա» նամակ (փորձաշրջան)՝ {len(by['quiet'])}. " + ", ".join(name(x[0]) for x in by["quiet"][:15])))
     if by.get("already"): rows.append(("info", f"Արդեն ստացել էին այսօր՝ {len(by['already'])}"))
