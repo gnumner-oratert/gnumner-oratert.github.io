@@ -100,7 +100,7 @@ def edraft_item(pid):
 def community_noise(it):
     """Community budgets and local council decisions are a large share of e-draft and never matter to accountants."""
     t = it["title"].upper()
-    return ("ՀԱՄԱՅՆՔԻ" in t and re.search(r"ԲՅՈՒՋԵ|ԱՎԱԳԱՆՈՒ|ՏԵՂԱԿԱՆ ՏՈՒՐՔ|ՎԱՐՁԱՎՃԱՐ", t)) or "ՏԻՄ" in [x.upper() for x in it.get("tags", [])]
+    return (re.search(r"ՀԱՄԱՅՆՔ(Ի|ՈՒՄ|ՆԵՐԻ)\b", t) and re.search(r"ԲՅՈՒՋԵ|ԱՎԱԳԱՆՈՒ|ՏԵՂԱԿԱՆ ՏՈՒՐՔ|ՎԱՐՁԱՎՃԱՐ|ՏԵՂԱԿԱՅՄԱՆ|ԳԼԽԱՎՈՐ ՀԱՏԱԿԱԳԾ|ՍԽԵՄԱ", t)) or "ՏԻՄ" in [x.upper() for x in it.get("tags", [])]
 
 
 def collect_edraft():
@@ -138,7 +138,7 @@ def collect_src():
 # ---------- AI ----------
 PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
 For every item decide:
-- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget and personnel appointments are NOT relevant.
+- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
 - topics: subset of ["tax","labor","accounting","customs","procurement","social","business"]
 - imp: 1 (minor or technical), 2 (useful to know), 3 (important: many businesses must act or rates/deadlines change)
 - sum: 2-3 short sentences in plain Armenian: what changes, for whom, from when (if stated). Do not invent facts that are not in the text. Empty string if rel is false.
@@ -212,7 +212,7 @@ def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e
 
 def preview(days=7):
     since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
-    items = sb_get(f"legal_items?select=*&relevant=is.true&collected=gte.{since}&order=importance.desc,published.desc&limit=60")
+    items = sb_get(f"legal_items?select=*&relevant=is.true&importance=gte.2&collected=gte.{since}&order=importance.desc,published.desc&limit=60")
     allc = sb_get(f"legal_items?select=id&collected=gte.{since}")
     sys.argv = ["notify.py", dt.date.today().isoformat()]
     import notify as N
