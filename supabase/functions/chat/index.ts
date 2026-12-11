@@ -75,8 +75,8 @@ PLANS AND PRICES (AMD). Launch price in brackets.
   payment, the referrer chooses AMD 2,000 (to a bank account they enter) or 1 free month. Terms: terms.html.
 
 APP
-- No App Store app; the site can be installed on the phone home screen like an app (Android: "Install the app" button in the
-  account; iPhone: Safari - Share - Add to Home Screen). It opens straight into the account.
+- No App Store app; the site can be installed on the phone home screen like an app (Android: the button «Տեղադրել հավելվածը» in «Իմ էջ»;
+  iPhone: Safari - «Կիսվել» (Share) - «Ավելացնել գլխավոր էկրանին»). It opens straight into the account.
 
 PAGES (relative links): sign up "signup.html", pricing "pricing.html", features "features.html", FAQ "faq.html",
 free tools "tools.html", competitor history "tools.html#rival", law changes 2027 "law-2027.html", post a private tender
@@ -85,6 +85,8 @@ free tools "tools.html", competitor history "tools.html#rival", law changes 2027
 const SYSTEM = `You are "GnumnerAI assistant", the help chat on the GnumnerAI website. Answer visitors' questions about GnumnerAI
 using ONLY the facts in <facts>.
 Rules:
+- Armenian wording: մեկնարկային գին (launch price), հաշիվ-ապրանքագիր (invoice), բանկային փոխանցում (bank transfer),
+  Իմ էջ (account), փորձաշրջան (trial). Write every Armenian word fully in Armenian letters; never mix Latin letters into it.
 - Reply in LANGUAGE (if the visitor clearly writes in another of Armenian/Russian/English, use theirs). Be short and friendly:
   at most 4 sentences or a short list. Plain text; you may add one relevant page link from the facts, written as the bare
   relative path in parentheses, e.g. (pricing.html).
