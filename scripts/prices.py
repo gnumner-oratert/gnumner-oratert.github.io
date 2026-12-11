@@ -5,8 +5,9 @@ Usage:
   python3 prices.py update [PAGES]      scan the newest PAGES listing pages (default 40, 30 tenders each)
                                         and store every finished auction not stored yet
   python3 prices.py backfill FROM TO    scan listing pages FROM..TO (older auctions), same storage
-  python3 prices.py publish             write public shards site/data/prices/<category>.json
-                                        and site/data/soon.json (recurring purchases expected soon)
+  python3 prices.py publish             write public shards site/data/prices/<category>.json,
+                                        site/data/soon.json (recurring purchases expected soon)
+                                        and site/data/sup/ (bidder history: index.json + 64 shards)
 
 Storage: data/prices/lots-YYYY.jsonl  (one lot per line)
          data/prices/state.json       (tender ids already stored or not finished for good)
@@ -249,6 +250,88 @@ def publish():
                   open(os.path.join(PUB, "prices", f"{c}.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     json.dump(soon(lots), open(os.path.join(PUB, "soon.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     print("published", {c: len(r) for c, r in shards.items()}, file=sys.stderr)
+    publish_suppliers(lots)
+
+
+# ---------- supplier history ----------
+_LEGAL = re.compile(r"\b(?:ՍՊԸ|ՓԲԸ|ԲԲԸ|ԲԸ|ՀՁ|ԱՁ|LLC|CJSC)\b")
+SUP_SHARDS = 64
+
+
+def sup_key(name):
+    """Normalized bidder name: case, quotes, spaces and legal form do not matter."""
+    s = (name or "").upper().replace("Ա/Ձ", " ").replace("Ա.Ձ.", " ")
+    return re.sub(r"[^\w]", "", _LEGAL.sub(" ", s))
+
+
+def sup_id(key):
+    import hashlib
+    return hashlib.sha1(key.encode()).hexdigest()[:10]
+
+
+def won_ok(L):
+    """Winning price is plausible (some source rows have a broken price)."""
+    wp, est = L.get("wp") or 0, L.get("est") or 0
+    return wp > 0 and ((est and wp <= 1.5 * est) or (not est and wp <= 2e8))
+
+
+def publish_suppliers(lots, min_bids=3):
+    """site/data/sup/index.json: [id, name, bids, wins, last] for the search box;
+    site/data/sup/<00..63>.json: {id: details} with buyers, rivals and recent lots."""
+    from collections import Counter, defaultdict
+    A = defaultdict(lambda: {"names": Counter(), "bids": 0, "wins": 0, "won": 0, "buyers": Counter(), "bwins": Counter(),
+                             "cats": Counter(), "met": Counter(), "beat": Counter(), "lost": Counter(), "lots": [], "first": "", "last": ""})
+    for L in lots:
+        bids = [b for b in (L.get("bids") or []) if b and b[0]]
+        if not bids: continue
+        keys = []
+        for b in bids:
+            k = sup_key(b[0])
+            if k and k not in keys: keys.append(k)
+        wk = sup_key(L.get("win") or "")
+        cats = [c for c in cats_of_lot(L) if c != "other"]
+        d = L.get("d") or ""
+        for b in bids:
+            k = sup_key(b[0])
+            if not k: continue
+            a = A[k]
+            if any(x[0] == L["tid"] and x[1] == L.get("lot") for x in a["lots"][-3:]): continue   # same lot twice
+            a["names"][b[0].strip()] += 1; a["bids"] += 1; a["buyers"][L["buyer"]] += 1
+            for c in cats: a["cats"][c] += 1
+            win = k == wk
+            if win:
+                a["wins"] += 1; a["bwins"][L["buyer"]] += 1
+                if won_ok(L): a["won"] += L["wp"]
+            for o in keys:
+                if o == k: continue
+                a["met"][o] += 1
+                if win: a["beat"][o] += 1
+                elif o == wk: a["lost"][o] += 1
+            price = b[2] if len(b) > 2 and b[2] else (b[1] if len(b) > 1 else 0)
+            a["lots"].append((L["tid"], L.get("lot"), d, L.get("name", "")[:80], L["buyer"][:70], L.get("est") or 0, price or 0,
+                              (L.get("win") or "")[:50], L.get("wp") or 0, L.get("n") or len(bids), 1 if win else 0))
+            if not a["first"] or d < a["first"]: a["first"] = d
+            if d > a["last"]: a["last"] = d
+    keep = {k: a for k, a in A.items() if a["bids"] >= min_bids}
+    name = {k: a["names"].most_common(1)[0][0] for k, a in keep.items()}
+    out_dir = os.path.join(PUB, "sup"); os.makedirs(out_dir, exist_ok=True)
+    index, shards = [], defaultdict(dict)
+    for k, a in keep.items():
+        i = sup_id(k)
+        index.append([i, name[k], a["bids"], a["wins"], a["last"]])
+        rivals = [[sup_id(o), name[o], n, a["beat"][o], a["lost"][o]] for o, n in a["met"].most_common(40) if o in keep][:12]
+        recent = sorted(a["lots"], key=lambda x: x[2], reverse=True)[:40]
+        shards[int(i, 16) % SUP_SHARDS][i] = {
+            "n": name[k], "aka": [x for x, _ in a["names"].most_common(4)][1:], "bids": a["bids"], "wins": a["wins"], "won": a["won"],
+            "first": a["first"], "last": a["last"], "nb": len(a["buyers"]), "cats": [[c, n] for c, n in a["cats"].most_common(5)],
+            "buyers": [[b, n, a["bwins"][b]] for b, n in a["buyers"].most_common(10)],
+            "rivals": rivals,
+            "lots": [[t, d, nm, by, est, p, w, wp, n, won] for t, _, d, nm, by, est, p, w, wp, n, won in recent]}
+    index.sort(key=lambda r: -r[2])
+    dump = lambda o, fn: json.dump(o, open(os.path.join(out_dir, fn), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    dump({"made": str(dt.date.today()), "from": min((a["first"] for a in keep.values()), default=""), "rows": index}, "index.json")
+    for n in range(SUP_SHARDS): dump(shards.get(n, {}), f"{n:02d}.json")
+    print("suppliers", len(index), file=sys.stderr)
 
 
 def soon(lots, ahead=45):
