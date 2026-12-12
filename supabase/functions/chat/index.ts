@@ -53,7 +53,8 @@ LEGAL CHANGES (for accountants and businesses)
 - Every morning new draft laws (e-draft.am), bills in the National Assembly with their stage (parliament.am), adopted legal
   acts (arlis.am) and State Revenue Committee news (src.am); AI picks
   what matters for businesses and accountants and explains in a few sentences what changes, for whom and from when. Topics:
-  tax, labour, accounting, customs, procurement, social, business (chosen in the account). Sent as a separate e-mail and
+  tax, labour, accounting, customs, procurement, social contributions, social expense refunds (education/health
+  expenses refunded through the income-tax declaration, Government decision 1067-Ն), business (chosen in the account). Sent as a separate e-mail and
   Telegram message, never mixed with tender alerts. A summary is information, not legal advice.
 - Follow a draft through its stages: every draft in the legal-changes e-mail has the link «🔔 Հետևել նախագծի ընթացքին». Then a
   short message comes at each new stage: submitted to the National Assembly, put on the agenda or postponed, adopted, published
