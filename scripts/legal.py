@@ -3,6 +3,12 @@
 Sources
   e-draft.am   draft laws and government decisions put up for public discussion (sequential project ids)
   src.am       State Revenue Committee news (JSON API behind the news page)
+  arlis.am     adopted and published acts
+  parliament.am  bills in the National Assembly (JSON API of the site), with their current stage
+
+Stages: parliament bills keep their stage history (legal_items.stages); an e-draft law draft is linked to the bill
+with the same title when it reaches the National Assembly, and drafts/bills to the arlis.am law when it is published.
+legal_follow.py tells the subscribers who follow a draft (legal_follows) about every new stage.
 
 Each new item is judged by Claude: is it relevant to an accountant / tax or procurement consultant,
 which topics it touches (tax, labor, accounting, customs, procurement, social, business), how important it is,
@@ -22,6 +28,7 @@ MODEL = os.environ.get("CLAUDE_MODEL", "") or "claude-haiku-5-5"
 EDRAFT = "https://www.e-draft.am"
 ARLIS = "https://www.arlis.am"
 SRC = "https://www.src.am"
+PARL = "https://www.parliament.am"
 UA = {"User-Agent": "Mozilla/5.0 (GnumnerAI legal monitor)"}
 FIRST_RUN_BACK = 80        # e-draft projects to look back on the very first run (~1 week)
 MAX_PER_RUN = 120
@@ -182,9 +189,114 @@ def collect_src():
     return out
 
 
+# ---------- parliament.am (bills in the National Assembly) ----------
+PARL_CATS = ("notIncluded", "included", "approved")
+
+
+def parl_json(path):
+    r = get(f"{PARL}/api/v1/{path}", headers={"Accept": "application/json"})
+    try: return r.json() if r is not None and r.ok else None
+    except ValueError: return None
+
+
+def collect_parl():
+    """All bills of the current convocation with their active status. Packages (a main bill and the laws amended
+    with it) come as one item with children: each child is stored too, under the main bill's stage."""
+    conv = parl_json("convocations/website/all/hy?current=true")
+    cid = (conv[0] if isinstance(conv, list) and conv else conv or {}).get("id") if conv else None
+    if not cid: print("parliament.am: convocation unavailable", file=sys.stderr); return []
+    out, seen = [], set()
+    def add(x, stage, gov):
+        if not x or x.get("id") in seen: return
+        seen.add(x["id"])
+        code = re.sub(r"<sup>(.*?)</sup>", r"^\1", x.get("codeForWbsite0") or x.get("codeForWbsite") or "")
+        out.append(dict(source="parl", ext_id=str(x["id"]), ext_num=int(x["id"]), url=f"{PARL}/hy/blueprints/inner-history/{x['id']}/",
+                        title=text(x.get("title"))[:500], kind=("ԱԺ նախագիծ " + re.sub(r"<[^>]+>", "", code))[:80], area="",
+                        agency="ՀՀ կառավարություն" if gov else "Պատգամավորներ", start_date=None, end_date=None,
+                        published=ddmmyyyy((re.search(r"\d{2}\.\d{2}\.\d{4}", code) or [None])[0] or ""), descr="", tags=[], stage=stage[:120]))
+    for cat in PARL_CATS:
+        rows = parl_json(f"legislativeInitiatives/website/all/hy/{cat}/?convocation_id={cid}")
+        if not isinstance(rows, list): print("parliament.am:", cat, "unavailable", file=sys.stderr); continue
+        for x in rows:
+            act = [st.get("name") for st in x.get("statuses") or [] if st.get("isActive")]
+            stage = (act[-1] if act else {"approved": "Ընդունված", "included": "Օրակարգում", "notIncluded": "Շրջանառության մեջ"}[cat]) or ""
+            stage = re.sub(r"\s*\(.*?\)\s*$", "", stage)                # "Ընդունված(0 ամբ կամ 2 ամբ)" -> "Ընդունված"
+            gov = any((a or {}).get("type") == "governments" for a in x.get("authors") or [])
+            add(x, stage, gov)
+            for ch in x.get("children") or []: add(ch, stage, gov)
+    print(f"parliament.am: convocation {cid}, {len(out)} bills")
+    return out
+
+
+def norm_title(t):
+    t = (t or "").upper().replace("Ե՛", "Ե").replace("և", "ԵՎ").replace("ԵՒ", "ԵՎ")
+    t = re.sub(r"ՀԱՅԱՍՏԱՆԻ ՀԱՆՐԱՊԵՏՈՒԹՅԱՆ|\bՀՀ\b|ՆԱԽԱԳԻԾ|ՕՐԵՆՔԻ|ՕՐԵՆՔՈՒՄ|ՕՐԵՆՔ", " ", t)
+    return {w[:7] for w in re.findall(r"[\w]+", t) if len(w) > 2}
+
+
+def laws_in(t):
+    return {re.sub(r"\W+", "", m.upper())[:40] for m in re.findall(r"«([^»]{4,})»", t or "")}
+
+
+def same_bill(a, b):
+    la, lb = laws_in(a), laws_in(b)
+    if la and lb and la != lb: return False
+    A, B = norm_title(a), norm_title(b)
+    return bool(A and B) and len(A & B) / len(A | B) >= 0.8
+
+
+def unique_match(title, cands):
+    hits = [c for c in cands if same_bill(title, c["title"])]
+    return hits[0] if len(hits) == 1 else None      # several bills amend the same law under the same title: do not guess
+
+
+def update_stages(new_parl):
+    """Store parliament stage changes and link drafts to the bill / the adopted law. Returns the number of rows changed."""
+    today = dt.date.today().isoformat()
+    cols = "id,source,title,url,stage,stages,links,published,start_date,kind"
+    old = {r["ext_id"]: r for r in sb_get(f"legal_items?select={cols},ext_id&source=eq.parl")}
+    patch = {}
+    for x in new_parl:
+        r = old.get(x["ext_id"])
+        if r and x["stage"] and x["stage"] != r.get("stage"):
+            r["stages"] = (r.get("stages") or []) + [{"s": x["stage"], "d": today}]
+            r["stage"] = x["stage"]; patch[r["id"]] = r
+    since = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+    parl = list(old.values())
+    drafts = [r for r in sb_get(f"legal_items?select={cols}&source=eq.edraft&relevant=is.true&published=gte.{since}") if "ՕՐԵՆՔ" in r["title"].upper()]
+    laws = [r for r in sb_get(f"legal_items?select={cols}&source=eq.arlis&published=gte.{since}") if "ՕՐԵՆՔ" in (r.get("kind") or "").upper() + r["title"].upper()[:60]]
+    for d in drafts:
+        L = d.get("links") or {}; st = d.get("stages") or []; ch = False
+        if not L.get("parl"):
+            m = unique_match(d["title"], [p for p in parl if (p.get("published") or "9") >= (d.get("published") or "")])
+            if m:
+                L["parl"] = m["id"]; L["pstage"] = m.get("stage") or ""; ch = True
+                st.append({"s": "Ներկայացվել է Ազգային ժողով" + (f" ({m['stage']})" if m.get("stage") else ""), "d": today, "u": m["url"]})
+        else:
+            m = next((p for p in parl if p["id"] == L["parl"]), None)
+            if m and m.get("stage") and m["stage"] != L.get("pstage"):
+                L["pstage"] = m["stage"]; ch = True
+                st.append({"s": "Ազգային ժողով՝ " + m["stage"], "d": today, "u": m["url"]})
+        if ch: d["links"], d["stages"] = L, st; patch[d["id"]] = d
+    for d in drafts + parl:
+        L = d.get("links") or {}
+        if L.get("arlis"): continue
+        m = unique_match(d["title"], [a for a in laws if (a.get("published") or "") >= (d.get("published") or "")])
+        if m:
+            L["arlis"] = m["id"]; d["links"] = L
+            d["stages"] = (d.get("stages") or []) + [{"s": "Ընդունվել և հրապարակվել է", "d": m.get("published") or today, "u": m["url"], "f": m.get("start_date")}]
+            patch[d["id"]] = d
+    for i, r in patch.items():
+        q = requests.patch(f"{SB}/rest/v1/legal_items?id=eq.{i}", timeout=60, headers=H(),
+                           json={"stage": r.get("stage") or "", "stages": r.get("stages") or [], "links": r.get("links") or {}})
+        if not q.ok: print("stage patch", i, q.status_code, q.text[:200], file=sys.stderr)
+    print(f"stages: {len(patch)} items updated")
+    return len(patch)
+
+
 # ---------- AI ----------
 PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
-Items come from e-draft.am (drafts in public discussion), src.am (State Revenue Committee news) and arlis.am (acts already adopted and published: laws, government decisions, ministerial orders; "-Ա" acts are individual decisions and are rarely relevant).
+Items come from e-draft.am (drafts in public discussion), parliament.am (bills in the National Assembly), src.am (State Revenue Committee news) and arlis.am (acts already adopted and published: laws, government decisions, ministerial orders; "-Ա" acts are individual decisions and are rarely relevant).
 For every item decide:
 - rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
 - topics: subset of ["tax","labor","accounting","customs","procurement","social","business"]
@@ -222,21 +334,31 @@ def judge(items):
 
 
 def collect():
-    items = collect_edraft() + collect_src() + collect_arlis()
+    parl = collect_parl()
+    known = set() if DRY or not parl else {r["ext_id"] for r in sb_get("legal_items?select=ext_id&source=eq.parl")}
+    today = dt.date.today().isoformat()
+    for x in parl: x["stages"] = [{"s": x["stage"], "d": today}] if x["stage"] else []
+    items = collect_edraft() + collect_src() + collect_arlis() + [x for x in parl if x["ext_id"] not in known]
     for x in items:
         x.setdefault("relevant", None); x.setdefault("topics", []); x.setdefault("importance", None)
         x.setdefault("summary_hy", ""); x.setdefault("ai", False)
+        x.setdefault("stage", ""); x.setdefault("stages", [])          # every row of a batch insert needs the same keys
         if x["source"] == "edraft" and community_noise(x):
             x.update(relevant=False, ai=False)
         if x["source"] == "arlis" and ARLIS_LOCAL.search(x["agency"]):
             x.update(relevant=False, ai=False)   # local councils and Yerevan acts
     judge([x for x in items if x["relevant"] is None])
+    old_cut = (dt.date.today() - dt.timedelta(days=21)).isoformat()
     for x in items:
         x["collected"] = dt.date.today().isoformat()
+        if x["source"] == "parl" and x.get("published") and x["published"] < old_cut:
+            x["collected"] = x["published"]     # bills submitted long ago (first run) are stored for following, not sent as news
     if DRY:
         for x in items: print(json.dumps({k: x[k] for k in ("source", "ext_id", "kind", "agency", "area", "start_date", "end_date", "tags", "relevant", "importance", "topics", "title", "summary_hy")}, ensure_ascii=False))
         return
     if items: sb_upsert(items)
+    try: update_stages(parl)
+    except Exception as ex: print("stages failed:", ex, file=sys.stderr)
     rel = [x for x in items if x.get("relevant")]
     proc = [x for x in rel if "procurement" in (x.get("topics") or []) and (x.get("importance") or 0) >= 2]
     if proc: alert_procurement(proc)
@@ -245,21 +367,24 @@ def collect():
 
 
 # ---------- e-mail block (also used by notify.py) ----------
-def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e", violet="#4b3aa8", rule="#e4e7ee"):
+def block_html(items, e=html.escape, ink="#14213d", mute="#5b6475", red="#c8321e", violet="#4b3aa8", rule="#e4e7ee", follow=None):
     rows = []
     for x in items:
         tps = " · ".join(TOPICS[t] for t in x.get("topics") or [] if t in TOPICS)
-        src = {"edraft": "Նախագիծ · e-draft.am", "arlis": "Ընդունված ակտ · arlis.am"}.get(x["source"], "ՊԵԿ")
+        src = {"edraft": "Նախագիծ · e-draft.am", "arlis": "Ընդունված ակտ · arlis.am", "parl": "Նախագիծ · Ազգային ժողով"}.get(x["source"], "ՊԵԿ")
         when = ""
         if x.get("end_date"): when = f" · առաջարկներ մինչև {x['end_date'][8:10]}.{x['end_date'][5:7]}"
         if x["source"] == "arlis" and x.get("start_date"): when = f" · ուժի մեջ՝ {x['start_date'][8:10]}.{x['start_date'][5:7]}.{x['start_date'][:4]}"
+        if x["source"] == "parl" and x.get("stage"): when = f" · {x['stage']}"
+        fl = (f'<div style="margin-top:6px;font-size:13px"><a href="{e(follow)}?law={x["id"]}" style="color:{violet};font-weight:600">🔔 Հետևել նախագծի ընթացքին</a></div>'
+              if follow and x.get("id") and x["source"] in ("edraft", "parl") else "")
         edge = red if x.get("importance") == 3 else violet
         rows.append(f'<tr><td style="padding:12px 0;border-bottom:1px solid {rule}">'
                     f'<div style="border-left:3px solid {edge};padding-left:12px">'
                     f'<div style="font-size:12px;color:{mute}">{e(src)}{(" · " + e(x["agency"])) if x.get("agency") and x["source"] != "src" else ""}{e(when)}</div>'
                     f'<a href="{e(x["url"])}" style="color:{ink};font-weight:700;font-size:15px;text-decoration:none">{e(x["title"])}</a>'
                     + (f'<div style="font-size:12px;color:{violet};margin-top:2px">{e(tps)}</div>' if tps else '') +
-                    f'<p style="margin:6px 0 0;font-size:14px;line-height:1.5">{e(x.get("summary_hy") or "")}</p></div></td></tr>')
+                    f'<p style="margin:6px 0 0;font-size:14px;line-height:1.5">{e(x.get("summary_hy") or "")}</p>{fl}</div></td></tr>')
     return f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table>'
 
 

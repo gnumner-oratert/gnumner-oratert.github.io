@@ -889,7 +889,7 @@ def main():
     legal_all = []
     if not LOCAL:
         try:   # legal changes for consultant plans (legal.py collects them at 06:13)
-            legal_all = sb_get("legal_items?select=id,source,url,title,kind,agency,start_date,end_date,topics,importance,summary_hy"
+            legal_all = sb_get("legal_items?select=id,source,url,title,kind,agency,start_date,end_date,topics,importance,summary_hy,stage"
                                f"&relevant=is.true&importance=gte.2&collected=gte.{TODAY - dt.timedelta(days=8)}&order=importance.desc,id.desc&limit=80")
             legal_all = dedup_legal(legal_all)
         except Exception as ex: print("legal items:", ex, file=sys.stderr)
@@ -1091,7 +1091,7 @@ def legal_mail(s, items, copy_by=None):
     weekly = False
     h1 = tr("lg_h", lang)
     sub = e(s.get("company") or "") + (" · " + ("շաբաթվա ամփոփում" if lang == "hy" else "итоги недели" if lang == "ru" else "weekly recap") if weekly else "")
-    inner = LG.block_html(items) + ("" if copy_by else f'<p style="margin:10px 0 0;font-size:12px;color:{MUTE}">{e(tr("lg_note", lang))}</p>')
+    inner = LG.block_html(items, follow=None if copy_by else f"{site(lang)}/account.html") + ("" if copy_by else f'<p style="margin:10px 0 0;font-size:12px;color:{MUTE}">{e(tr("lg_note", lang))}</p>')
     acc = f"{site(lang)}/account.html"
     unsub = f"{site(lang)}/unsub.html?t={s['unsub_token']}" if not copy_by else f"mailto:{s.get('reply_to', '')}?subject=unsubscribe"
     foot = e(tr('copy_foot', lang, c=copy_by, b=BRAND)) if copy_by else tr('foot', lang, acc=acc, tools=site(lang) + '/tools.html', unsub=unsub)
