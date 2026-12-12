@@ -44,3 +44,16 @@ jobs:
           cd scripts
           MODE="${{ github.event.inputs.mode || 'collect' }}"
           if [ "$MODE" = preview ]; then python3 legal.py preview "${{ github.event.inputs.days || '7' }}"; else python3 legal.py "$MODE"; fi
+      - name: Stage alerts for followed drafts
+        # e-draft / National Assembly drafts a subscriber follows (account.html?law=ID): new stages since the last alert
+        if: github.event.inputs.mode == '' || github.event.inputs.mode == 'collect'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+        run: cd scripts && python3 legal_follow.py "$(TZ=Asia/Yerevan date +%F)"
