@@ -23,7 +23,9 @@ WHAT IT DOES (procurement)
 - Changes in tenders marked "I'm bidding": a separate short message when the deadline changes, a question/clarification or an
   amended invitation is published, or the e-auction ends (winner and price). The reminder follows the new deadline.
 - Price guidance: past auctions for the same or similar items (same buyer first): who won, at what price, how many bidders,
-  typical discount below the estimate. Statistics, not a guarantee.
+  typical discount below the estimate, and who most often wins similar auctions (names link to their competitor history).
+  Statistics, not a guarantee. The notice page also has "add to calendar" (Google Calendar, or an .ics file for iPhone/Outlook)
+  and a link to the buyer's profile.
 - Biased-spec flags: when a spec names a brand/model with no "or equivalent". One click gives a ready letter to the buyer
   (request to clarify/amend) or a draft complaint, downloadable as Word. Letters are in Armenian. A flag is an automatic
   assessment, not a legal opinion.
@@ -41,13 +43,22 @@ FREE TOOLS (tools.html, no sign-up)
 - Past winning prices of e-auctions by item.
 - Competitor history: type a company name and see its bids, wins, win rate, buyers, amount won, main competitors (met, beat,
   lost to) and latest bids since February 2026. Search by name only (no tax ID in auction data).
+  Follow a competitor: the «🔔 Հետևել» button on its history (for subscribers, up to 30). When it bids in a new e-auction, a
+  short morning e-mail/Telegram message: who won, at what price, what the competitor offered. The list is in «Իմ էջ».
+- Buyer profile (tools.html#buyer): for a buyer (պատվիրատու) - number of e-auction lots, usual number of bidders, share of
+  single-bidder lots, typical discount below the estimate, who wins its auctions, latest lots. Built from e-auction results only.
 - Guide to the procurement-law changes in force from 1 January 2027 for suppliers (law-2027.html).
 
 LEGAL CHANGES (for accountants and businesses)
-- Every morning new draft laws (e-draft.am), adopted legal acts (arlis.am) and State Revenue Committee news (src.am); AI picks
+- Every morning new draft laws (e-draft.am), bills in the National Assembly with their stage (parliament.am), adopted legal
+  acts (arlis.am) and State Revenue Committee news (src.am); AI picks
   what matters for businesses and accountants and explains in a few sentences what changes, for whom and from when. Topics:
   tax, labour, accounting, customs, procurement, social, business (chosen in the account). Sent as a separate e-mail and
   Telegram message, never mixed with tender alerts. A summary is information, not legal advice.
+- Follow a draft through its stages: every draft in the legal-changes e-mail has the link «🔔 Հետևել նախագծի ընթացքին». Then a
+  short message comes at each new stage: submitted to the National Assembly, put on the agenda or postponed, adopted, published
+  on arlis.am (with the date it comes into force). Up to 50 drafts; the list and unfollowing are in «Իմ էջ». An e-draft draft is
+  linked to the National Assembly bill by its title; when several bills have the same title, no guess is made.
 - Which plans: Accountant, Consultant and Consultant PRO - daily, by chosen topics. Supplier monthly/yearly - only important
   procurement-law changes. Monitoring - not included. Consultant PRO can also send them to its clients in its own name.
 
@@ -79,7 +90,7 @@ APP
   iPhone: Safari - «Կիսվել» (Share) - «Ավելացնել գլխավոր էկրանին»). It opens straight into the account.
 
 PAGES (relative links): sign up "signup.html", pricing "pricing.html", features "features.html", FAQ "faq.html",
-free tools "tools.html", competitor history "tools.html#rival", law changes 2027 "law-2027.html", post a private tender
+free tools "tools.html", competitor history "tools.html#rival", buyer profile "tools.html#buyer", law changes 2027 "law-2027.html", post a private tender
 "post-tender.html", contact "contact.html", account "account.html".`;
 
 const SYSTEM = `You are "GnumnerAI assistant", the help chat on the GnumnerAI website. Answer visitors' questions about GnumnerAI
