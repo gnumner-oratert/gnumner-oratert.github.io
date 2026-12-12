@@ -11,12 +11,13 @@ with the same title when it reaches the National Assembly, and drafts/bills to t
 legal_follow.py tells the subscribers who follow a draft (legal_follows) about every new stage.
 
 Each new item is judged by Claude: is it relevant to an accountant / tax or procurement consultant,
-which topics it touches (tax, labor, accounting, customs, procurement, social, business), how important it is,
+which topics it touches (tax, labor, accounting, customs, procurement, social, socexp, business), how important it is,
 and a 2-3 sentence plain-Armenian summary. Results go to the Supabase table legal_items.
 
 usage:
   python3 legal.py collect            fetch new items, judge them, store them
   python3 legal.py preview [days]     e-mail the admins the relevant items of the last N days (default 7)
+  python3 legal.py retag              judge again the stored items about social-expense refunds (topic socexp, added later)
 """
 import datetime as dt, html, json, os, re, sys, time
 import requests
@@ -33,7 +34,8 @@ UA = {"User-Agent": "Mozilla/5.0 (GnumnerAI legal monitor)"}
 FIRST_RUN_BACK = 80        # e-draft projects to look back on the very first run (~1 week)
 MAX_PER_RUN = 120
 TOPICS = {"tax": "Հարկեր", "labor": "Աշխատանքային", "accounting": "Հաշվապահություն և հաշվետվություն",
-          "customs": "Մաքսային", "procurement": "Գնումներ", "social": "Սոցիալական վճարներ", "business": "Բիզնես և լիցենզիաներ"}
+          "customs": "Մաքսային", "procurement": "Գնումներ", "social": "Սոցիալական վճարներ",
+          "socexp": "Սոցիալական ծախսերի փոխհատուցում", "business": "Բիզնես և լիցենզիաներ"}
 
 S = requests.Session(); S.headers.update(UA)
 
@@ -298,8 +300,9 @@ def update_stages(new_parl):
 PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
 Items come from e-draft.am (drafts in public discussion), parliament.am (bills in the National Assembly), src.am (State Revenue Committee news) and arlis.am (acts already adopted and published: laws, government decisions, ministerial orders; "-Ա" acts are individual decisions and are rarely relevant).
 For every item decide:
-- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
-- topics: subset of ["tax","labor","accounting","customs","procurement","social","business"]
+- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, refunds of social expenses through the income-tax declaration, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
+- topics: subset of ["tax","labor","accounting","customs","procurement","social","socexp","business"]
+  social = social (funded pension) contributions withheld from pay; socexp = refunds of individuals' social expenses (education, health, dental care, health insurance, family members) claimed in the annual income-tax declaration, Government decision N 1067-Ն of 29.06.2023 and its amendments
 - imp: 1 (minor or technical), 2 (useful to know), 3 (important: many businesses must act or rates/deadlines change)
 - sum: 2-3 short sentences in plain Armenian: what changes, for whom, from when (if stated). Do not invent facts that are not in the text. Empty string if rel is false.
 Answer ONLY with a JSON array: [{"i":0,"rel":true,"topics":["tax"],"imp":2,"sum":"..."}, ...] with one object per item, same i."""
@@ -422,9 +425,34 @@ def preview(days=7):
         print("preview to", a.split("@")[0][:3] + "…", "ok" if ok else "FAILED")
 
 
+RETAG_WORDS = ["սոցիալական ծախս", "1067-Ն", "սոցծախս", "ծախսերի փոխհատուց"]
+def retag():
+    """One-off: the socexp topic was added after many items were judged; judge the matching ones again."""
+    flt = ",".join(f"{c}.ilike.*{w}*" for w in RETAG_WORDS for c in ("title", "descr", "summary_hy"))
+    items = sb_get(f"legal_items?select=id,source,kind,area,agency,title,tags,descr,relevant,topics&or=({flt})&limit=300")
+    print(f"retag: {len(items)} matching items")
+    for x in items:
+        x["descr"] = x.get("descr") or ""; x["tags"] = x.get("tags") or []
+        x["kind"] = x.get("kind") or ""; x["area"] = x.get("area") or ""; x["agency"] = x.get("agency") or ""
+    old = {x["id"]: (x.get("relevant"), list(x.get("topics") or [])) for x in items}
+    judge(items)
+    n = 0
+    for x in items:
+        if not x.get("ai"): continue
+        if DRY: print(" ", x["id"], old[x["id"]], "->", x["relevant"], x["topics"], x["title"][:80]); continue
+        q = requests.patch(f"{SB}/rest/v1/legal_items?id=eq.{x['id']}", timeout=60, headers=H(), json={
+            "relevant": x["relevant"], "topics": x["topics"], "importance": x["importance"], "summary_hy": x["summary_hy"], "ai": True})
+        if q.ok: n += 1
+        else: print("retag patch", x["id"], q.status_code, q.text[:200], file=sys.stderr)
+        print(" ", x["id"], old[x["id"]], "->", x["relevant"], x["topics"], x["title"][:80])
+    print(f"retag: {n} items updated, {sum('socexp' in x.get('topics', []) for x in items)} now socexp")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "collect"
     if cmd == "dry": DRY = True; collect()
     elif cmd == "collect": collect()
+    elif cmd == "retag": retag()
+    elif cmd == "retag-dry": DRY = True; retag()
     elif cmd == "preview": preview(int(sys.argv[2]) if len(sys.argv) > 2 else 7)
     else: print(__doc__)
