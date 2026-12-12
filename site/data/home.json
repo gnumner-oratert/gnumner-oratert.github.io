@@ -2,7 +2,7 @@
  "from": "2026-12-06",
  "to": "2026-12-12",
  "days": 7,
- "total": 649,
+ "total": 651,
  "per_day": 93,
  "cats": 19,
  "per_cat": {
@@ -17,17 +17,17 @@
   "equipment": 101,
   "textile": 95,
   "services": 86,
+  "works": 76,
   "it": 76,
-  "works": 75,
   "agro": 52,
   "engineering": 44,
   "design": 35,
-  "security": 31,
+  "security": 32,
   "telecom": 27,
   "other": 5
  },
  "flagged": 56,
- "ai_share": 0.96,
+ "ai_share": 0.95,
  "series": [
   {
    "d": "2026-12-06",
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-12",
-   "n": 2
+   "n": 4
   }
  ],
- "updated": "2026-12-12 20:39",
+ "updated": "2026-12-13 00:44",
  "slips": [
   {
    "kind": "bac",
