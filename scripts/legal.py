@@ -438,14 +438,17 @@ def retag():
     judge(items)
     n = 0
     for x in items:
-        if not x.get("ai"): continue
-        if DRY: print(" ", x["id"], old[x["id"]], "->", x["relevant"], x["topics"], x["title"][:80]); continue
-        q = requests.patch(f"{SB}/rest/v1/legal_items?id=eq.{x['id']}", timeout=60, headers=H(), json={
-            "relevant": x["relevant"], "topics": x["topics"], "importance": x["importance"], "summary_hy": x["summary_hy"], "ai": True})
+        # only ADD the new topic: the earlier judgement (relevance, other topics, summary) stays as it was
+        was_rel, was_t = old[x["id"]]
+        if not x.get("ai") or "socexp" not in x["topics"] or "socexp" in was_t: continue
+        upd = {"topics": was_t + ["socexp"]}
+        if not was_rel: upd.update(relevant=True, importance=x["importance"], summary_hy=x["summary_hy"])
+        if DRY: print(" ", x["id"], old[x["id"]], "->", upd, x["title"][:80]); continue
+        q = requests.patch(f"{SB}/rest/v1/legal_items?id=eq.{x['id']}", timeout=60, headers=H(), json=upd)
         if q.ok: n += 1
         else: print("retag patch", x["id"], q.status_code, q.text[:200], file=sys.stderr)
-        print(" ", x["id"], old[x["id"]], "->", x["relevant"], x["topics"], x["title"][:80])
-    print(f"retag: {n} items updated, {sum('socexp' in x.get('topics', []) for x in items)} now socexp")
+        print(" ", x["id"], old[x["id"]], "->", upd, x["title"][:80])
+    print(f"retag: {n} items got the socexp topic")
 
 
 if __name__ == "__main__":
