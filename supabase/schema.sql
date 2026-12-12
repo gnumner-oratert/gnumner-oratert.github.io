@@ -922,6 +922,7 @@ alter table public.follows enable row level security;
 drop policy if exists "own follows or admin" on public.follows;
 create policy "own follows or admin" on public.follows for select using (subscriber_id = auth.uid() or public.is_admin());
 grant select on public.follows to authenticated;
+grant select, insert, update, delete on public.follows to service_role;   -- the daily job reads follows and stores reported lots
 
 create or replace function public.follow_sup(p_sid text, p_name text)
 returns void language plpgsql security definer set search_path = public as $$
