@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry = fetch and judge only, print; collect = store; preview = e-mail the admins the last N days"
+        description: "dry = fetch and judge only, print; collect = store; preview = e-mail the admins the last N days; retag = judge again the stored social-expense items"
         default: collect
         type: choice
-        options: [dry, collect, preview]
+        options: [dry, collect, preview, retag, retag-dry]
       days:
         description: "preview: how many days back"
         default: "7"
