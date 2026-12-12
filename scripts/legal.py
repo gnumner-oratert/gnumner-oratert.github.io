@@ -11,7 +11,7 @@ with the same title when it reaches the National Assembly, and drafts/bills to t
 legal_follow.py tells the subscribers who follow a draft (legal_follows) about every new stage.
 
 Each new item is judged by Claude: is it relevant to an accountant / tax or procurement consultant,
-which topics it touches (tax, labor, accounting, customs, procurement, social, socexp, business), how important it is,
+which topics it touches (tax, labor, accounting, customs, procurement, social, socexp, edu, business), how important it is,
 and a 2-3 sentence plain-Armenian summary. Results go to the Supabase table legal_items.
 
 usage:
@@ -35,7 +35,8 @@ FIRST_RUN_BACK = 80        # e-draft projects to look back on the very first run
 MAX_PER_RUN = 120
 TOPICS = {"tax": "Հարկեր", "labor": "Աշխատանքային", "accounting": "Հաշվապահություն և հաշվետվություն",
           "customs": "Մաքսային", "procurement": "Գնումներ", "social": "Սոցիալական վճարներ",
-          "socexp": "Սոցիալական ծախսերի փոխհատուցում", "business": "Բիզնես և լիցենզիաներ"}
+          "socexp": "Սոցիալական ծախսերի փոխհատուցում",
+          "edu": "Կրթական հաստատություններ", "business": "Բիզնես և լիցենզիաներ"}
 
 S = requests.Session(); S.headers.update(UA)
 
@@ -300,9 +301,10 @@ def update_stages(new_parl):
 PROMPT = """You screen Armenian legal and tax news for accountants, tax consultants and public-procurement consultants in Armenia.
 Items come from e-draft.am (drafts in public discussion), parliament.am (bills in the National Assembly), src.am (State Revenue Committee news) and arlis.am (acts already adopted and published: laws, government decisions, ministerial orders; "-Ա" acts are individual decisions and are rarely relevant).
 For every item decide:
-- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, refunds of social expenses through the income-tax declaration, accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
-- topics: subset of ["tax","labor","accounting","customs","procurement","social","socexp","business"]
-  social = social (funded pension) contributions withheld from pay; socexp = refunds of individuals' social expenses (education, health, dental care, health insurance, family members) claimed in the annual income-tax declaration, Government decision N 1067-Ն of 29.06.2023 and its amendments
+- rel: true only if it changes or proposes to change rules an accountant or a business must follow or plan for: taxes (VAT, profit, income, turnover, excise, property, tax administration, e-invoicing, cash registers, tax reporting), labor law and payroll, social/pension contributions, refunds of social expenses through the income-tax declaration, financing, accounting and reporting rules for state and community educational institutions (nationwide acts only), accounting and financial reporting standards, audit, customs, public procurement rules, business licensing or registration, financial sanctions, state support programmes for businesses. Press releases about meetings, visits, trainings, awards, seizures, crime cases, charity, a single community's budget, zoning or local rules, building or energy norms, and personnel appointments are NOT relevant.
+- topics: subset of ["tax","labor","accounting","customs","procurement","social","socexp","edu","business"]
+  social = social (funded pension) contributions withheld from pay; socexp = refunds of individuals' social expenses (education, health, dental care, health insurance, family members) claimed in the annual income-tax declaration, Government decision N 1067-Ն of 29.06.2023 and its amendments;
+  edu = educational institutions (schools, kindergartens, colleges): how they are financed from the state budget (Government decision N 850-Ն of 26.06.2025 and its amendments, coefficients, norms, per-class financing), and public-sector accounting and reporting rules that apply to them. Nationwide acts only; one community's decision about its own kindergarten is NOT relevant
 - imp: 1 (minor or technical), 2 (useful to know), 3 (important: many businesses must act or rates/deadlines change)
 - sum: 2-3 short sentences in plain Armenian: what changes, for whom, from when (if stated). Do not invent facts that are not in the text. Empty string if rel is false.
 Answer ONLY with a JSON array: [{"i":0,"rel":true,"topics":["tax"],"imp":2,"sum":"..."}, ...] with one object per item, same i."""
@@ -425,9 +427,12 @@ def preview(days=7):
         print("preview to", a.split("@")[0][:3] + "…", "ok" if ok else "FAILED")
 
 
-RETAG_WORDS = ["սոցիալական ծախս", "1067-Ն", "սոցծախս", "ծախսերի փոխհատուց"]
+RETAG = {"socexp": ["սոցիալական ծախս", "1067-Ն", "սոցծախս", "ծախսերի փոխհատուց"],
+         "edu": ["850-Ն", "հանրակրթական", "ուսումնական հաստատություն", "նախադպրոցական", "մանկապարտեզ", "քոլեջ",
+                 "հանրային հատվածի հաշվապահ", "հանրային հատվածի հաշվառ"]}
+RETAG_WORDS = [w for ws in RETAG.values() for w in ws]
 def retag():
-    """One-off: the socexp topic was added after many items were judged; judge the matching ones again."""
+    """One-off: topics added later (RETAG) are added to the stored items that match their words, after a new judgement."""
     flt = ",".join(f"{c}.ilike.*{w}*" for w in RETAG_WORDS for c in ("title", "descr", "summary_hy"))
     items = sb_get(f"legal_items?select=id,source,kind,area,agency,title,tags,descr,relevant,topics&or=({flt})&limit=300")
     print(f"retag: {len(items)} matching items")
@@ -438,17 +443,18 @@ def retag():
     judge(items)
     n = 0
     for x in items:
-        # only ADD the new topic: the earlier judgement (relevance, other topics, summary) stays as it was
+        # only ADD the new topics: the earlier judgement (relevance, other topics, summary) stays as it was
         was_rel, was_t = old[x["id"]]
-        if not x.get("ai") or "socexp" not in x["topics"] or "socexp" in was_t: continue
-        upd = {"topics": was_t + ["socexp"]}
+        add = [t for t in x.get("topics") or [] if t in RETAG and t not in was_t]
+        if not x.get("ai") or not add: continue
+        upd = {"topics": was_t + add}
         if not was_rel: upd.update(relevant=True, importance=x["importance"], summary_hy=x["summary_hy"])
         if DRY: print(" ", x["id"], old[x["id"]], "->", upd, x["title"][:80]); continue
         q = requests.patch(f"{SB}/rest/v1/legal_items?id=eq.{x['id']}", timeout=60, headers=H(), json=upd)
         if q.ok: n += 1
         else: print("retag patch", x["id"], q.status_code, q.text[:200], file=sys.stderr)
         print(" ", x["id"], old[x["id"]], "->", upd, x["title"][:80])
-    print(f"retag: {n} items got the socexp topic")
+    print(f"retag: {n} items got a new topic")
 
 
 if __name__ == "__main__":
