@@ -2,24 +2,24 @@
  "from": "2026-12-07",
  "to": "2026-12-13",
  "days": 7,
- "total": 652,
- "per_day": 93,
+ "total": 655,
+ "per_day": 94,
  "cats": 19,
  "per_cat": {
-  "materials": 342,
-  "food": 241,
-  "transport": 158,
-  "household": 158,
-  "fuel_auto": 142,
+  "materials": 345,
+  "food": 243,
+  "transport": 159,
+  "household": 159,
+  "fuel_auto": 143,
   "events": 139,
   "office": 132,
   "medical": 131,
   "equipment": 100,
-  "textile": 95,
-  "services": 86,
+  "textile": 96,
+  "services": 87,
   "works": 76,
   "it": 76,
-  "agro": 53,
+  "agro": 54,
   "engineering": 43,
   "design": 35,
   "security": 32,
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-13",
-   "n": 8
+   "n": 11
   }
  ],
- "updated": "2026-12-13 20:40",
+ "updated": "2026-12-14 00:36",
  "slips": [
   {
    "kind": "bac",
