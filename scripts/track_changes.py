@@ -22,7 +22,7 @@ from notify import e, tr, site, lang_of, effective, shell, send_mail, send_tg, s
 DRY = N.DRY or bool(os.environ.get("TRACK_JSON"))
 FINAL = re.compile(r"Ավարտ|Չկայաց|Չեղարկ|Կասեցված", re.I)
 T = {
- "h1": {"hy": "Փոփոխություններ ձեր հետևած մրցույթներում", "ru": "Изменения в тендерах, за которыми вы следите", "en": "Changes in the tenders you follow"},
+ "h1": {"hy": "Փոփոխություններ Ձեր հետևած մրցույթներում", "ru": "Изменения в тендерах, за которыми вы следите", "en": "Changes in the tenders you follow"},
  "sub": {"hy": "{n} մրցույթ, որոնցում նշել եք «Մասնակցում եմ»", "ru": "Тендеров с пометкой «Участвую»: {n}", "en": "{n} tender(s) you marked “I'm bidding”"},
  "tag_ch": {"hy": "Փոփոխություն", "ru": "Изменение", "en": "Change"},
  "tag_res": {"hy": "Արդյունք", "ru": "Итог", "en": "Result"},

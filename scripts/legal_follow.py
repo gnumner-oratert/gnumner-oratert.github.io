@@ -12,7 +12,7 @@ import notify as N
 from notify import e, site, lang_of, effective, shell, send_mail, send_tg, sb_get, sb_patch, fmt_day, MUTE, INK, VIOLET, RULE
 
 T = {
- "h1": {"hy": "Նոր փուլ ձեր հետևած նախագծերում", "ru": "Новый этап в законопроектах, за которыми вы следите", "en": "New stage in the drafts you follow"},
+ "h1": {"hy": "Նոր փուլ Ձեր հետևած նախագծերում", "ru": "Новый этап в законопроектах, за которыми вы следите", "en": "New stage in the drafts you follow"},
  "src": {"edraft": "Նախագիծ · e-draft.am", "parl": "Նախագիծ · Ազգային ժողով"},
  "force": {"hy": "ուժի մեջ է մտնում՝ {d}", "ru": "вступает в силу: {d}", "en": "in force from {d}"},
  "open": {"hy": "Բացել", "ru": "Открыть", "en": "Open"},

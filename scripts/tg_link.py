@@ -22,13 +22,13 @@ MSG = {
     "ok": {"hy": "Պատրաստ է։ {b}-ի առավոտյան ծանուցումները կգան այստեղ։ Անջատելու համար գրեք /stop։",
            "ru": "Готово. Утренние уведомления {b} будут приходить сюда. Чтобы отключить, напишите /stop.",
            "en": "Done. {b} morning alerts will arrive here. Send /stop to turn them off."},
-    "bad": "Հղումը չի գործում։ Բացեք ձեր էջը կայքում և սեղմեք «Միացնել Telegram»-ը նորից։\n"
+    "bad": "Հղումը չի գործում։ Բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»-ը նորից։\n"
            "Ссылка не работает. Откройте личный кабинет и снова нажмите «Подключить Telegram».\n"
            "This link doesn't work. Open your account on the site and click \"Connect Telegram\" again.",
-    "stop": {"hy": "Telegram-ի ծանուցումներն անջատված են։ Կարող եք նորից միացնել ձեր էջից։",
+    "stop": {"hy": "Telegram-ի ծանուցումներն անջատված են։ Կարող եք նորից միացնել Ձեր էջից։",
              "ru": "Уведомления в Telegram отключены. Включить снова можно в личном кабинете.",
              "en": "Telegram alerts are off. You can turn them back on from your account."},
-    "hello": "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n"
+    "hello": "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n"
              "Здравствуйте! Это бот {b}. Чтобы подключиться, откройте личный кабинет на сайте и нажмите «Подключить Telegram».\n"
              "Hi! This is the {b} bot. To connect, open your account on the site and click \"Connect Telegram\".",
 }
