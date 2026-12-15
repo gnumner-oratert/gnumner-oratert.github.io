@@ -45,6 +45,7 @@ jobs:
             echo "apt attempt $i failed, retrying"; sleep 20
           done
           for i in 1 2 3; do pip install requests beautifulsoup4 xlrd openpyxl && break; sleep 15; done
+          pip install pywebpush || echo "pywebpush not installed - phone notifications skipped"
 
       - name: Pick date
         run: |
