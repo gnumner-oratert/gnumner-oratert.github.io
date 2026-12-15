@@ -54,3 +54,8 @@ revoke all on function public.push_subscribe(text, text, text) from public, anon
 revoke all on function public.push_unsubscribe(text) from public, anon;
 grant execute on function public.push_subscribe(text, text, text) to authenticated;
 grant execute on function public.push_unsubscribe(text) to authenticated;
+
+-- New tables here get no automatic grants: give the server (service role) access, nothing extra to visitors.
+grant select, insert, update, delete on public.app_config, public.app_secrets, public.push_subs to service_role;
+revoke truncate, trigger, references on public.app_config, public.app_secrets, public.push_subs from anon, authenticated;
+notify pgrst, 'reload schema';
