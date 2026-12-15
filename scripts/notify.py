@@ -881,6 +881,62 @@ def send_tg(chat, msgs):
     return ok
 
 
+APP_BTN = {"hy": "📲 Բացել GnumnerAI", "ru": "📲 Открыть GnumnerAI", "en": "📲 Open GnumnerAI"}
+def with_app(msgs, lang):
+    """Add an "Open GnumnerAI" button to the last message: it opens the site inside Telegram, already signed in."""
+    if not msgs: return msgs
+    btn = [{"text": APP_BTN.get(lang, APP_BTN["hy"]), "web_app": {"url": f"{site(lang)}/tg.html"}}]
+    m = msgs[-1]
+    m = dict(m, kb=(m.get("kb") or []) + [btn]) if isinstance(m, dict) else {"t": m, "kb": [btn]}
+    return msgs[:-1] + [m]
+
+
+PUSH = {"hy": ("{n} նոր մրցույթ Ձեր ոլորտներում", "Բացեք՝ մանրամասները տեսնելու համար"),
+        "ru": ("{n} новых тендеров в ваших отраслях", "Откройте, чтобы посмотреть подробности"),
+        "en": ("{n} new tenders in your industries", "Open to see the details")}
+_push = None
+def push_setup():
+    """(vapid private key, {user id: [subscriptions]}) or None when push is not set up yet."""
+    global _push
+    if _push is None:
+        _push = False
+        try:
+            from pywebpush import webpush  # noqa: F401
+            key = sb_get("app_secrets?select=value&key=eq.vapid_private")
+            subs = sb_get("push_subs?select=endpoint,user_id,p256dh,auth")
+            if key:
+                by = {}
+                for x in subs: by.setdefault(x["user_id"], []).append(x)
+                _push = (key[0]["value"], by)
+        except Exception as ex:
+            print("push: not set up -", type(ex).__name__, str(ex)[:120], file=sys.stderr)
+    return _push or None
+
+
+def send_push(uid, n, lang):
+    """Short phone notification about today's alert. Dead subscriptions (404/410) are removed."""
+    ps = push_setup()
+    if not ps or not ps[1].get(uid) or n <= 0: return 0
+    from pywebpush import webpush, WebPushException
+    title, body = PUSH.get(lang, PUSH["hy"])
+    data = json.dumps({"title": title.format(n=n), "body": body, "url": f"{site(lang)}/account.html", "tag": f"daily-{DAY}"}, ensure_ascii=False)
+    sent = 0
+    for x in ps[1][uid]:
+        try:
+            webpush({"endpoint": x["endpoint"], "keys": {"p256dh": x["p256dh"], "auth": x["auth"]}}, data,
+                    vapid_private_key=ps[0], vapid_claims={"sub": "mailto:info@gnumnerai.am"}, ttl=12 * 3600, timeout=20)
+            sent += 1
+        except WebPushException as ex:
+            code = getattr(ex.response, "status_code", 0)
+            if code in (404, 410):
+                try: requests.delete(f"{SB}/rest/v1/push_subs?endpoint=eq.{requests.utils.quote(x['endpoint'], safe='')}", timeout=30, headers=H())
+                except requests.RequestException: pass
+            else: print("push", code, str(ex)[:150], file=sys.stderr)
+        except Exception as ex:
+            print("push", type(ex).__name__, str(ex)[:150], file=sys.stderr)
+    return sent
+
+
 def main():
     if not LOCAL and not (SB and SKEY):
         print("notify: SUPABASE_URL / SUPABASE_SERVICE_KEY not set - skipped"); return 0
@@ -907,7 +963,7 @@ def main():
     month, month_start = month_notices() if REPORT_DAY else ([], None)
     week, w_start, w_end = week_notices() if WEEKLY else ([], None, None)
     os.makedirs("out_mail", exist_ok=True)
-    stats = dict(mail=0, telegram=0, client_copies=0, reports=0, weekly=0, empty=0, inactive=0, already=0, failed=0)
+    stats = dict(mail=0, telegram=0, push=0, client_copies=0, reports=0, weekly=0, empty=0, inactive=0, already=0, failed=0)
     log = []   # (subscriber, outcome, notices sent, channels) for the admins' daily report
 
     # archive of flagged notices for the account page; all days kept in days.json, so missed days fill in too
@@ -957,7 +1013,7 @@ def main():
                     wok = deliver(to, ws, wb, wt, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.weekly{i or ''}") and wok
             if s.get("telegram_chat_id"):
                 if DRY: open(os.path.join("out_mail", f"{s['id']}.weekly.tg.txt"), "w", encoding="utf8").write("\n---\n".join(wtg))
-                elif TG: wok = send_tg(s["telegram_chat_id"], wtg) and wok
+                elif TG: wok = send_tg(s["telegram_chat_id"], with_app(wtg, lang)) and wok
             stats["weekly"] += 1; s["_weekly"] = True
             if wok and not DRY: sb_patch(f"subscribers?id=eq.{s['id']}", {"weekly_sent": str(TODAY)})
         done = sent.get(s["id"])
@@ -1028,7 +1084,9 @@ def main():
                 open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(
                     tg_text(m) + ("\n[" + " | ".join(b["text"] for r in m["kb"] for b in r) + "]" if isinstance(m, dict) else "") for m in msgs))
             elif TG:
-                ok = send_tg(s["telegram_chat_id"], msgs) and ok; stats["telegram"] += 1
+                ok = send_tg(s["telegram_chat_id"], with_app(msgs, lang)) and ok; stats["telegram"] += 1
+        if not DRY and not TEST:
+            stats["push"] += send_push(s["id"], len(new_keys), lang) > 0
         # consultant: each client that asked for it gets their own copy, from the consultant
         for (label, items, cats, c) in groups[1:]:
             if not (items and c.get("send_copy") and c.get("email")): continue
