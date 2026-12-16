@@ -17,6 +17,13 @@ SKEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 BRAND = os.environ.get("BRAND", "") or "GnumnerAI"
 H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}", "Prefer": "return=representation"}
 SITE = (os.environ.get("SITE_URL", "") or "https://gnumnerai.am").rstrip("/")
+# Telegram reads (getMe, getUpdates, ...) are retried a few times: a brief network hiccup should not fail the run.
+# Messages (POST) are not retried, so nobody gets the same message twice.
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+TGS = requests.Session()
+TGS.mount("https://api.telegram.org", HTTPAdapter(max_retries=Retry(
+    total=3, connect=3, read=3, backoff_factor=3, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET",))))
 PATH = {"hy": "", "ru": "/ru", "en": "/en"}
 APP = {"hy": "📲 Բացել GnumnerAI", "ru": "📲 Открыть GnumnerAI", "en": "📲 Open GnumnerAI"}
 
@@ -68,7 +75,7 @@ def bootstrap(me):
         if upsert("app_secrets", "vapid_private", priv).ok and upsert("app_config", "vapid_public", pub).ok:
             print("tg_link: push keys created")
     # the menu button next to the message field opens the site inside Telegram
-    mb = requests.get(f"https://api.telegram.org/bot{TG}/getChatMenuButton", timeout=30).json().get("result", {})
+    mb = TGS.get(f"https://api.telegram.org/bot{TG}/getChatMenuButton", timeout=30).json().get("result", {})
     if mb.get("type") != "web_app":
         requests.post(f"https://api.telegram.org/bot{TG}/setChatMenuButton", timeout=30, json={"menu_button": {
             "type": "web_app", "text": "GnumnerAI", "web_app": {"url": f"{SITE}/tg.html"}}})
@@ -77,13 +84,13 @@ def bootstrap(me):
 def main():
     if not (TG and SB and SKEY):
         print("tg_link: secrets not set - skipped"); return 0
-    me = requests.get(f"https://api.telegram.org/bot{TG}/getMe", timeout=30).json()
+    me = TGS.get(f"https://api.telegram.org/bot{TG}/getMe", timeout=30).json()
     if not me.get("ok"):   # a wrong or revoked token must fail the run, not pass silently
         print("tg_link: Telegram rejected the bot token:", me.get("description")); return 1
     print("tg_link: bot @" + me["result"].get("username", "?"))
     try: bootstrap(me["result"])
     except Exception as ex: print("tg_link: setup step failed:", type(ex).__name__, str(ex)[:150].replace(TG or "-", "***"))
-    ups = requests.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"timeout": 0}, timeout=60).json().get("result", [])
+    ups = TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"timeout": 0}, timeout=60).json().get("result", [])
     last = None
     for u in ups:
         last = u["update_id"]
@@ -105,7 +112,7 @@ def main():
         elif text.startswith("/start"):
             say(chat, MSG["hello"].format(b=BRAND))
     if last is not None:  # mark processed
-        requests.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"offset": last + 1, "timeout": 0}, timeout=60)
+        TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"offset": last + 1, "timeout": 0}, timeout=60)
     print("tg_link:", len(ups), "updates")
     return 0
 
