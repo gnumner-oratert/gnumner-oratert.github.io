@@ -2,32 +2,32 @@
  "from": "2026-12-10",
  "to": "2026-12-16",
  "days": 7,
- "total": 708,
- "per_day": 101,
+ "total": 712,
+ "per_day": 102,
  "cats": 19,
  "per_cat": {
-  "materials": 384,
-  "food": 292,
-  "events": 167,
-  "fuel_auto": 164,
-  "household": 157,
-  "transport": 156,
-  "office": 143,
+  "materials": 397,
+  "food": 295,
+  "events": 170,
+  "fuel_auto": 165,
+  "household": 162,
+  "transport": 158,
+  "office": 148,
   "services": 92,
-  "medical": 91,
-  "equipment": 83,
+  "medical": 92,
+  "equipment": 84,
   "textile": 81,
+  "agro": 73,
   "works": 73,
-  "agro": 71,
-  "it": 60,
+  "it": 61,
   "engineering": 45,
   "design": 33,
   "security": 29,
-  "telecom": 22,
-  "other": 9
+  "telecom": 23,
+  "other": 7
  },
- "flagged": 48,
- "ai_share": 0.94,
+ "flagged": 49,
+ "ai_share": 0.95,
  "series": [
   {
    "d": "2026-12-10",
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-16",
-   "n": 133
+   "n": 137
   }
  ],
- "updated": "2026-12-16 20:41",
+ "updated": "2026-12-17 00:29",
  "slips": [
   {
    "kind": "bac",
