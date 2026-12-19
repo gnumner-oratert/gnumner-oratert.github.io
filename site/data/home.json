@@ -2,14 +2,14 @@
  "from": "2026-12-13",
  "to": "2026-12-19",
  "days": 7,
- "total": 762,
+ "total": 763,
  "per_day": 109,
  "cats": 19,
  "per_cat": {
-  "materials": 468,
+  "materials": 469,
   "food": 308,
   "fuel_auto": 181,
-  "office": 170,
+  "office": 171,
   "household": 158,
   "events": 157,
   "transport": 142,
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-19",
-   "n": 2
+   "n": 3
   }
  ],
- "updated": "2026-12-19 20:05",
+ "updated": "2026-12-20 00:08",
  "slips": [
   {
    "kind": "bac",
