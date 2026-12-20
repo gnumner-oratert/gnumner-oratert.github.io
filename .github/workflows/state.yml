@@ -1,0 +1,36 @@
+name: Pipeline state
+
+# data/days.json (notices with the AI results) lives in private Supabase Storage (scripts/state.py).
+# check = show what is stored; seed = store this repository's copy (used once, when the file moved out of the repository).
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check or seed"
+        type: choice
+        options: [check, seed]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: digest          # never at the same time as a digest run
+  cancel-in-progress: false
+
+jobs:
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: ${{ github.event.inputs.action }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ACTION: ${{ github.event.inputs.action }}
+        run: python3 scripts/state.py "$ACTION"
