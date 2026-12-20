@@ -26,6 +26,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
+      - name: Get pipeline state
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python3 scripts/state.py get
       - name: Send test alert
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

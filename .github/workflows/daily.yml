@@ -47,6 +47,15 @@ jobs:
           for i in 1 2 3; do pip install requests beautifulsoup4 xlrd openpyxl && break; sleep 15; done
           pip install pywebpush || echo "pywebpush not installed - phone notifications skipped"
 
+      - name: Get pipeline state
+        # data/days.json (notices with the AI results) is kept in private Supabase Storage, not in this public repository.
+        # If storage cannot be reached the run still goes on (see scripts/state.py) so the alerts are never held up.
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python3 scripts/state.py get
+
       - name: Pick date
         run: |
           D="${{ github.event.inputs.date }}"
@@ -103,10 +112,24 @@ jobs:
           python3 scripts/home.py
           TZ=Asia/Yerevan date "+%F %T" > data/last_run.txt
 
+      - name: Store pipeline state
+        # back to private storage (merged with what is stored, so the history can only grow); public.json is all the repo gets
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python3 scripts/state.py put
+
+      - name: Public notice list
+        run: python3 scripts/state.py public
+
       - name: Commit
         run: |
           git config user.name "digest-bot"
           git config user.email "digest-bot@users.noreply.github.com"
+          # the full notices file stays in private storage only (scripts/state.py); the repository gets data/public.json
+          printf 'data/days.json\ndata/.state_unreachable\n' >> .git/info/exclude
+          git rm --cached --ignore-unmatch -q data/days.json
           git add data/ site/index.html site/data/
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "Digest $DAY"
