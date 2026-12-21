@@ -2,13 +2,15 @@
 """Link Telegram chats to subscribers.
 
 A subscriber opens t.me/<bot>?start=<tg_token> from the sign-up page or their account page. Telegram delivers
-"/start <tg_token>" to the bot; this script (run every 5 minutes by GitHub Actions) reads pending
-updates, stores the chat id on the subscriber with that token and confirms in the chat.
-"/stop" unlinks the chat.
+"/start <tg_token>" to the bot. Normally Telegram hands it at once to the Supabase Edge Function tg-hook (a webhook),
+which links the chat within seconds. This script (run by GitHub Actions, in practice about once an hour) switches that
+webhook on once tg-hook answers, and while it is off it does the same work itself: reads pending updates, stores the
+chat id on the subscriber with that token and confirms in the chat. "/stop" unlinks the chat.
+If webhook deliveries keep failing, it switches the webhook off and polls instead for 6 hours, then tries again.
 
 Environment: TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_KEY, BRAND (optional)
 """
-import base64, os, re, sys
+import base64, os, re, secrets, sys, time
 import requests
 
 TG = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -25,6 +27,8 @@ TGS = requests.Session()
 TGS.mount("https://api.telegram.org", HTTPAdapter(max_retries=Retry(
     total=3, connect=3, read=3, backoff_factor=3, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET",))))
 PATH = {"hy": "", "ru": "/ru", "en": "/en"}
+HOOK = f"{SB}/functions/v1/tg-hook"   # the Edge Function that takes Telegram's messages as they come
+COOL = 6 * 3600                        # after failing deliveries, poll for this long before trying the webhook again
 APP = {"hy": "📲 Բացել GnumnerAI", "ru": "📲 Открыть GnumnerAI", "en": "📲 Open GnumnerAI"}
 
 
@@ -81,6 +85,52 @@ def bootstrap(me):
             "type": "web_app", "text": "GnumnerAI", "web_app": {"url": f"{SITE}/tg.html"}}})
 
 
+def tg(method, **body):
+    return requests.post(f"https://api.telegram.org/bot{TG}/{method}", json=body, timeout=30).json()
+
+
+def app_value(table, key):
+    """The stored value, "" when there is none, None when the database did not answer."""
+    r = requests.get(f"{SB}/rest/v1/{table}?key=eq.{key}&select=value", headers=H, timeout=30)
+    if not r.ok: return None
+    rows = r.json()
+    return rows[0]["value"] if rows else ""
+
+
+def webhook_on():
+    """True when Telegram delivers to tg-hook and deliveries work, so there is nothing to poll."""
+    info = TGS.get(f"https://api.telegram.org/bot{TG}/getWebhookInfo", timeout=30).json().get("result") or {}
+    url, pending = info.get("url", ""), info.get("pending_update_count", 0)
+    if not url: return False
+    if url != HOOK:   # someone set a different webhook on purpose: polling would only get errors
+        print("tg_link: the bot has another webhook - left alone"); return True
+    if pending and time.time() - info.get("last_error_date", 0) < 3600:
+        print("tg_link: webhook deliveries fail (" + str(info.get("last_error_message", ""))[:120] + ") - polling for the next 6 hours")
+        tg("deleteWebhook", drop_pending_updates=False)   # the waiting messages are picked up by polling below
+        upsert("app_config", "tg_hook_off_until", int(time.time() + COOL))
+        return False
+    print("tg_link: webhook on, messages are handled by tg-hook as they come (waiting now:", pending, ")")
+    return True
+
+
+def webhook_start():
+    """Switch the webhook on, but only once tg-hook is deployed and knows the secret Telegram will send."""
+    until = app_value("app_config", "tg_hook_off_until")
+    if until and until.isdigit() and time.time() < int(until):
+        print("tg_link: webhook paused after failures - polling continues"); return
+    sec = app_value("app_secrets", "tg_hook_secret")
+    if sec is None: return
+    if not sec:
+        sec = secrets.token_urlsafe(32)
+        if not upsert("app_secrets", "tg_hook_secret", sec).ok: return
+    good = requests.post(HOOK, json={"update_id": 0}, headers={"X-Telegram-Bot-Api-Secret-Token": sec}, timeout=30)
+    stranger = requests.post(HOOK, json={"update_id": 0}, timeout=30)
+    if good.status_code != 200 or stranger.status_code != 401:
+        print("tg_link: tg-hook not ready (" + str(good.status_code) + "/" + str(stranger.status_code) + ") - polling continues"); return
+    r = tg("setWebhook", url=HOOK, secret_token=sec, allowed_updates=["message"], max_connections=10)
+    print("tg_link: webhook " + ("on: Telegram now hands messages to tg-hook at once" if r.get("ok") else "refused: " + str(r.get("description"))))
+
+
 def main():
     if not (TG and SB and SKEY):
         print("tg_link: secrets not set - skipped"); return 0
@@ -90,6 +140,9 @@ def main():
     print("tg_link: bot @" + me["result"].get("username", "?"))
     try: bootstrap(me["result"])
     except Exception as ex: print("tg_link: setup step failed:", type(ex).__name__, str(ex)[:150].replace(TG or "-", "***"))
+    try:
+        if webhook_on(): return 0
+    except Exception as ex: print("tg_link: webhook check failed:", type(ex).__name__, str(ex)[:150].replace(TG or "-", "***"))
     ups = TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"timeout": 0}, timeout=60).json().get("result", [])
     last = None
     for u in ups:
@@ -114,6 +167,8 @@ def main():
     if last is not None:  # mark processed
         TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"offset": last + 1, "timeout": 0}, timeout=60)
     print("tg_link:", len(ups), "updates")
+    try: webhook_start()
+    except Exception as ex: print("tg_link: webhook setup failed:", type(ex).__name__, str(ex)[:150].replace(TG or "-", "***"))
     return 0
 
 
