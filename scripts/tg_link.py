@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Link Telegram chats to subscribers.
 
-A subscriber opens t.me/<bot>?start=<tg_token> from their account page. Telegram delivers
-"/start <tg_token>" to the bot; this script (run every 30 minutes by GitHub Actions) reads pending
+A subscriber opens t.me/<bot>?start=<tg_token> from the sign-up page or their account page. Telegram delivers
+"/start <tg_token>" to the bot; this script (run every 5 minutes by GitHub Actions) reads pending
 updates, stores the chat id on the subscriber with that token and confirms in the chat.
 "/stop" unlinks the chat.
 
