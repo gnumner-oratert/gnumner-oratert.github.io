@@ -854,7 +854,24 @@ def send_mail(to, subject, body, text, unsub, sender_name=None, reply_to=None):
     return False
 
 
+TG_GONE = set()   # chats that blocked the bot or no longer exist: unlinked from their subscriber (see unlink_tg)
+GONE = re.compile(r"bot was blocked by the user|user is deactivated|chat not found|bot was kicked", re.I)
+
+
+def unlink_tg(chat):
+    """The person blocked the bot (or the chat is gone): nothing will ever arrive there, so stop sending to it.
+    Their e-mails go on; they can link Telegram again from their account page."""
+    TG_GONE.add(str(chat))
+    if DRY or TEST: return
+    try:
+        requests.patch(f"{SB}/rest/v1/subscribers?telegram_chat_id=eq.{chat}", timeout=30, json={"telegram_chat_id": None}, headers=H()).raise_for_status()
+        print("telegram: chat", str(chat)[-4:].rjust(8, "*"), "blocked the bot - unlinked")
+    except requests.RequestException as ex:
+        print("telegram: unlink failed", type(ex).__name__, file=sys.stderr)
+
+
 def send_tg(chat, msgs):
+    if str(chat) in TG_GONE: return True
     ok = True
     for m in msgs:
         sent = False
@@ -873,9 +890,11 @@ def send_tg(chat, msgs):
                 try: wait = int(r.json().get("parameters", {}).get("retry_after", 5))
                 except Exception: wait = 5
                 time.sleep(min(wait, 60)); continue
+            if r.status_code in (400, 403) and GONE.search(r.text):   # blocked / gone for good: not a failed delivery
+                unlink_tg(chat); return True
             if r.status_code == 400 and "reply_markup" in body:   # a button Telegram refused: send the notice without buttons
                 body.pop("reply_markup"); m = {"t": tg_text(m)}; continue
-            break   # 400/403: wrong chat or bot blocked - retrying will not help
+            break   # other 400/403: retrying will not help
         ok = ok and sent
         time.sleep(0.2)
     return ok
@@ -1095,7 +1114,7 @@ def main():
             if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
                               sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
-        chan = ("✉️" if s.get("email_on", True) else "") + ("📲" if s.get("telegram_chat_id") and TG else "")
+        chan = ("✉️" if s.get("email_on", True) else "") + ("📲" if s.get("telegram_chat_id") and TG and str(s["telegram_chat_id"]) not in TG_GONE else "")
         log.append((s, "sent" if ok else "failed", n, chan))
         if DRY or TEST: continue
         if ok:
@@ -1231,6 +1250,8 @@ def admin_report(log, stats, notices, subs):
         lbl = {"expired": "ժամկետն անցած", "paused": "դադարեցված", "blocked": "ՀՎՀՀ-ն չի գտնվել"}
         rows.append(("info", "Չեն ստացել՝ " + "; ".join(f"{lbl[k]} {len(v)} ({', '.join(name(x[0]) for x in v[:8])})" for k, v in off)))
     rows.append(("bad" if failed else "ok", f"Ձախողված առաքում՝ {len(failed)}" + (". " + ", ".join(name(x[0]) for x in failed) if failed else "")))
+    gone = [name(x) for x in subs if x.get("telegram_chat_id") and str(x["telegram_chat_id"]) in TG_GONE and x["id"] not in admin_ids]
+    if gone: rows.append(("warn", "Telegram-ն անջատվեց, որովհետև բաժանորդն արգելափակել է բոտը (էլ. նամակները շարունակում են գալ)՝ " + ", ".join(gone)))
     if WEEKLY: rows.append(("info", f"Շաբաթական ամփոփում ուղարկվեց՝ {stats.get('weekly', 0)} բաժանորդի"))
     if by.get("acc"): rows.append(("info", f"«Հաշվապահ» փաթեթ (միայն օրենսդրություն)՝ {len(by['acc'])}. " + ", ".join(name(x[0]) for x in by["acc"][:15])))
     if stats.get("legal"): rows.append(("ok", f"Օրենսդրական փոփոխությունների նամակ ուղարկվեց՝ {stats['legal']} բաժանորդի"))
