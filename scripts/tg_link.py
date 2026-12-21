@@ -42,6 +42,9 @@ MSG = {
     "stop": {"hy": "Telegram-ի ծանուցումներն անջատված են։ Կարող եք նորից միացնել Ձեր էջից։",
              "ru": "Уведомления в Telegram отключены. Включить снова можно в личном кабинете.",
              "en": "Telegram alerts are off. You can turn them back on from your account."},
+    "linked": {"hy": "Ձեր Telegram-ն արդեն միացված է {b}-ին։ Առավոտյան ծանուցումները կգան այստեղ։ Անջատելու համար գրեք /stop։",
+               "ru": "Ваш Telegram уже подключён к {b}. Утренние уведомления будут приходить сюда. Чтобы отключить, напишите /stop.",
+               "en": "Your Telegram is already connected to {b}. Morning alerts will arrive here. Send /stop to turn them off."},
     "hello": "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n"
              "Здравствуйте! Это бот {b}. Чтобы подключиться, откройте личный кабинет на сайте и нажмите «Подключить Telegram».\n"
              "Hi! This is the {b} bot. To connect, open your account on the site and click \"Connect Telegram\".",
@@ -162,8 +165,13 @@ def main():
             rows = r.json() if r.ok else []
             lang = rows[0].get("lang") if rows and rows[0].get("lang") in ("hy", "ru", "en") else "hy"
             say(chat, MSG["stop"][lang])
-        elif text.startswith("/start"):
-            say(chat, MSG["hello"].format(b=BRAND))
+        elif text.startswith("/start"):   # already connected: say so; anyone else: how to connect
+            r = requests.get(f"{SB}/rest/v1/subscribers?telegram_chat_id=eq.{chat}&select=lang&limit=1", headers=H, timeout=30)
+            rows = r.json() if r.ok else []
+            if rows:
+                lang = rows[0].get("lang") if rows[0].get("lang") in ("hy", "ru", "en") else "hy"
+                say(chat, MSG["linked"][lang].format(b=BRAND), lang)
+            else: say(chat, MSG["hello"].format(b=BRAND))
     if last is not None:  # mark processed
         TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"offset": last + 1, "timeout": 0}, timeout=60)
     print("tg_link:", len(ups), "updates")
