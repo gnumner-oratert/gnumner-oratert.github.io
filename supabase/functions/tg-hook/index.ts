@@ -1,6 +1,7 @@
 // Telegram webhook: the bot's messages arrive here the moment they are sent, so "Start" from the sign-up page or the
 // account page links the chat within seconds instead of waiting for the next GitHub run of scripts/tg_link.py.
-// Same rules and texts as tg_link.py: "/start <tg_token>" links the chat, "/stop" unlinks it, a bare "/start" says hello.
+// Same rules and texts as tg_link.py: "/start <tg_token>" links the chat, "/stop" unlinks it, a bare "/start" says hello
+// (or, to a chat that is already connected, that it is connected).
 // The answer goes back in the webhook response itself (Telegram then sends it), so this function needs no bot token.
 // Telegram signs every call with the secret_token tg_link.py chose (app_secrets.tg_hook_secret); anything else gets 401.
 // tg_link.py turns the webhook on only after this function answers, and turns it off again if deliveries keep failing.
@@ -24,6 +25,11 @@ const MSG = {
     hy: "Telegram-ի ծանուցումներն անջատված են։ Կարող եք նորից միացնել Ձեր էջից։",
     ru: "Уведомления в Telegram отключены. Включить снова можно в личном кабинете.",
     en: "Telegram alerts are off. You can turn them back on from your account.",
+  } as Record<string, string>,
+  linked: {
+    hy: "Ձեր Telegram-ն արդեն միացված է {b}-ին։ Առավոտյան ծանուցումները կգան այստեղ։ Անջատելու համար գրեք /stop։",
+    ru: "Ваш Telegram уже подключён к {b}. Утренние уведомления будут приходить сюда. Чтобы отключить, напишите /stop.",
+    en: "Your Telegram is already connected to {b}. Morning alerts will arrive here. Send /stop to turn them off.",
   } as Record<string, string>,
   hello: "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n" +
     "Здравствуйте! Это бот {b}. Чтобы подключиться, откройте личный кабинет на сайте и нажмите «Подключить Telegram».\n" +
@@ -87,6 +93,10 @@ Deno.serve(async (req) => {
     if (error) return fail();
     return reply(chat, MSG.stop[lang(data)]);
   }
-  if (text.startsWith("/start")) return reply(chat, MSG.hello.replaceAll("{b}", BRAND));
+  if (text.startsWith("/start")) {   // a bare /start: someone already connected is told so, anyone else how to connect
+    const { data } = await sb.from("subscribers").select("lang").eq("telegram_chat_id", chat).limit(1);
+    if (data && data.length) { const l = lang(data); return reply(chat, MSG.linked[l].replace("{b}", BRAND), l); }
+    return reply(chat, MSG.hello.replaceAll("{b}", BRAND));
+  }
   return done();
 });
