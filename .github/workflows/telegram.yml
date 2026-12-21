@@ -2,8 +2,12 @@ name: Telegram link, tax-ID check, new sign-ups, expiry reminders
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 minutes: connect chats that pressed Start, check new subscribers' ՀՎՀՀ, tell the admin
+    - cron: "*/5 * * * *"   # every 5 minutes: connect chats that pressed Start (sign-up shows the button), check new ՀՎՀՀ, tell the admin
   workflow_dispatch:
+
+concurrency:
+  group: telegram          # one run at a time: two runs must not read the same Telegram updates
+  cancel-in-progress: false
 
 jobs:
   link:
