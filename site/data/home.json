@@ -2,12 +2,12 @@
  "from": "2026-12-15",
  "to": "2026-12-21",
  "days": 7,
- "total": 729,
+ "total": 730,
  "per_day": 104,
  "cats": 19,
  "per_cat": {
   "materials": 439,
-  "food": 277,
+  "food": 278,
   "fuel_auto": 179,
   "office": 165,
   "household": 158,
@@ -23,7 +23,7 @@
   "engineering": 49,
   "design": 43,
   "security": 32,
-  "telecom": 18,
+  "telecom": 19,
   "other": 11
  },
  "flagged": 48,
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-21",
-   "n": 123
+   "n": 124
   }
  ],
- "updated": "2026-12-22 00:38",
+ "updated": "2026-12-22 07:54",
  "slips": [
   {
    "kind": "bac",
