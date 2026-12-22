@@ -2,31 +2,31 @@
  "from": "2026-12-16",
  "to": "2026-12-22",
  "days": 7,
- "total": 689,
- "per_day": 98,
+ "total": 703,
+ "per_day": 100,
  "cats": 19,
  "per_cat": {
-  "materials": 428,
-  "food": 244,
-  "fuel_auto": 181,
-  "office": 165,
+  "materials": 436,
+  "food": 249,
+  "fuel_auto": 184,
+  "office": 168,
   "household": 141,
-  "events": 122,
-  "transport": 120,
-  "medical": 111,
-  "equipment": 94,
-  "services": 89,
-  "textile": 80,
+  "events": 126,
+  "transport": 123,
+  "medical": 113,
+  "equipment": 96,
+  "services": 91,
+  "textile": 82,
   "agro": 76,
-  "works": 71,
-  "it": 57,
+  "works": 72,
+  "it": 59,
   "engineering": 51,
-  "design": 41,
-  "security": 35,
+  "design": 42,
+  "security": 37,
   "telecom": 17,
   "other": 11
  },
- "flagged": 51,
+ "flagged": 54,
  "ai_share": 0.95,
  "series": [
   {
@@ -55,10 +55,10 @@
   },
   {
    "d": "2026-12-22",
-   "n": 108
+   "n": 122
   }
  ],
- "updated": "2026-12-22 20:51",
+ "updated": "2026-12-23 00:37",
  "slips": [
   {
    "kind": "bac",
@@ -119,7 +119,7 @@
   {
    "kind": "achurd",
    "code": "ՄՏԲԿ-ԷԱՃԱՊՁԲ-27/9",
-   "cust": "Մեղրու տարածաշրջանային բժշկական կենտրոն ՓԲԸ",
+   "cust": "Մեղրու տարածաշրջանային բժշկական կենտրոն",
    "dl": "2027-01-11 15:00",
    "subj": "Գրենական պիտույքների մատակարարում",
    "subj_ru": "",
