@@ -87,9 +87,7 @@ Deno.serve(async (req) => {
   }
 
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 140_000);
-  let r: Response;
-  try {
-    r = await fetch("https://api.anthropic.com/v1/messages", {
+  const call = () => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", signal: ctl.signal,
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
@@ -97,7 +95,15 @@ Deno.serve(async (req) => {
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: `Document type: ${KINDS[kind]}.\n<document>\n${text}\n</document>` }],
     }),
-    });
+  });
+  let r: Response;
+  try {
+    r = await call();
+    if ([429, 500, 502, 503, 529].includes(r.status)) {   // busy or a passing error: one more try a few seconds later
+      console.log("doccheck: anthropic", r.status, "- retrying");
+      await new Promise((ok) => setTimeout(ok, 4000));
+      r = await call();
+    }
   } catch (e) {
     console.log("doccheck: anthropic fetch failed", String(e));
     return json(req, 503, { error: "ai_unavailable", status: ctl.signal.aborted ? "timeout" : "network" });
