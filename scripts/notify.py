@@ -20,6 +20,7 @@ import datetime as dt, html, json, os, re, sys, time
 from urllib.parse import urlencode
 import requests
 from categories import categorize_record, NAMES
+from regions import region_name
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YER = dt.timezone(dt.timedelta(hours=4))
@@ -231,6 +232,9 @@ def tr(key, lang, **kw):
     v = T[key][lang] if lang in T[key] else T[key]["hy"]
     return v.format(**kw) if kw else v
 def lang_of(s): return s.get("lang") if s.get("lang") in LANGS else "hy"
+def reg(t, lang):
+    """Region shown next to the buyer: its name, or "region unclear"; nothing for notices processed before regions existed."""
+    return region_name(t["reg"], lang) if "reg" in t else ""
 def site(lang): return SITE + PATH[lang]
 def cat_name(c, lang): return NAMES.get(c, c) if lang == "hy" else CAT[lang].get(c, c)
 def fmt_day(d, lang="hy"):
@@ -497,7 +501,7 @@ def notice_html(t, cats_shown, prices, lang="hy", who=None, watch=False):
 <div style="font-size:12px;color:{MUTE}"><span style="display:inline-block;background:{SOFT};color:{VIOLET};font-weight:700;border-radius:99px;padding:2px 9px;margin-right:6px">{e(tr('kind', lang).get(t.get('kind'), ''))}</span>{e(t.get('code'))}</div>
 <div style="font-size:17px;font-weight:700;line-height:1.35;margin:8px 0 2px"><a href="{e(t.get('url'))}" style="color:{INK};text-decoration:none">{e(t.get('subj'))}</a></div>
 {alt}
-<div style="font-size:14px;color:{MUTE};margin-top:4px">{e(t.get('cust'))}</div>
+<div style="font-size:14px;color:{MUTE};margin-top:4px">{e(t.get('cust'))}{f' · <span style="white-space:nowrap">📍 {e(reg(t, lang))}</span>' if reg(t, lang) else ''}</div>
 <div style="font-size:14px;margin-top:10px;padding:8px 12px;background:{BG};border-radius:8px">⏰ {tr('dl', lang)} <b>{e(t.get('dl') or '—')}</b>{f'<br>💰 {tr("price", lang)} <b>{amd(t["price"], lang)}</b>' if t.get("price") else ''}</div>
 {items}{ai}{pp}{badge}
 {f'<div style="font-size:12px;color:{MUTE};margin-top:8px">{e(cats_shown)}</div>' if cats_shown else ''}
@@ -649,7 +653,7 @@ def render(s, state, groups, reminders, alerts, soon, copy_by=None, private=(), 
     for label, items, *_ in groups:
         if label and items: text += ["", label]
         for t in items:
-            text += [f"- {t.get('subj')} — {t.get('cust')}",
+            text += [f"- {t.get('subj')} — {t.get('cust')}" + (f" · {reg(t, lang)}" if reg(t, lang) else ""),
                      f"  {tr('kind', lang).get(t.get('kind'), '')} {t.get('code')}, {tr('dl', lang)} {t.get('dl') or '—'}",
                      *([f"  {summary(t, lang)}"] if summary(t, lang) else []), f"  {t.get('url')}", ""]
     if legal:
@@ -693,8 +697,8 @@ def telegram_messages(groups, reminders, alerts, soon, lang="hy", watch=False, p
             flag = "🔴 " if t.get("v") == "risk" else ("🟡 " if t.get("v") == "warn" else "")
             line = f'{flag}<b>{i}. <a href="{e(t.get("url"))}">{e(t.get("subj"))}</a></b>'
             if lang != "hy" and t.get(f"subj_{lang}"): line += f"\n<i>{e(t[f'subj_{lang}'])}</i>"
-            line += (f"\n🏛 {e(t.get('cust'))}"
-                     f"\n⏰ {tr('dl', lang)} <b>{e(t.get('dl') or '—')}</b>"
+            line += (f"\n🏛 {e(t.get('cust'))}" + (f"\n📍 {e(reg(t, lang))}" if reg(t, lang) else "")
+                     + f"\n⏰ {tr('dl', lang)} <b>{e(t.get('dl') or '—')}</b>"
                      + (f"\n💰 {tr('price', lang)} <b>{amd(t['price'], lang)}</b>" if t.get("price") else "")
                      + f"\n📄 {e(tr('kind', lang).get(t.get('kind'), ''))} · {e(t.get('code'))}")
             if label: line += f"\n👤 <i>{e(label)}</i>"
@@ -793,8 +797,8 @@ def weekly(s, groups, start, end):
                 vd = verdict(t, lang, watch)
                 flag = f' <span style="color:{vd[1]};font-size:12px;font-weight:700">● {e(vd[0])}</span>' if vd else ""
                 rows += (f'<tr><td style="padding:12px 0;border-bottom:1px solid {RULE}"><a href="{e(t.get("url"))}" style="color:{INK};font-weight:700;text-decoration:none">{e(t.get("subj"))}</a>{flag}'
-                         f'<div style="font-size:13px;color:{MUTE}">{e(t.get("cust"))} · {e(tr("kind", lang).get(t.get("kind"), ""))} · {tr("dl", lang)} <b style="color:{INK}">{e(t.get("dl") or "—")}</b></div></td></tr>')
-                text.append(f"- {t.get('subj')} — {t.get('cust')}, {tr('dl', lang)} {t.get('dl') or '—'} {t.get('url')}")
+                         f'<div style="font-size:13px;color:{MUTE}">{e(t.get("cust"))}{" · " + e(reg(t, lang)) if reg(t, lang) else ""} · {e(tr("kind", lang).get(t.get("kind"), ""))} · {tr("dl", lang)} <b style="color:{INK}">{e(t.get("dl") or "—")}</b></div></td></tr>')
+                text.append(f"- {t.get('subj')} — {t.get('cust')}{', ' + reg(t, lang) if reg(t, lang) else ''}, {tr('dl', lang)} {t.get('dl') or '—'} {t.get('url')}")
                 tg.append(("🔴 " if t.get("v") == "risk" else "🟡 " if t.get("v") == "warn" else "• ") +
                           f'<a href="{e(t.get("url"))}">{e(t.get("subj"))}</a> — {e(t.get("dl") or "—")}')
             more = f'<p style="font-size:13px;color:{MUTE}">{tr("wk_more", lang, n=len(o) - len(shown))}</p>' if len(o) > len(shown) else ""

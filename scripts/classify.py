@@ -11,6 +11,7 @@ verdicts are used (rougher: more false alarms).
 import datetime as dt, json, os, re, sys, time
 import requests
 from categories import categorize, CATEGORIES
+from regions import region_of
 
 DAY = sys.argv[1]
 SRC = sys.argv[2:]
@@ -259,7 +260,7 @@ def store_notices(out, bodies):
         rows.append({"key": f"{t['kind']}:{t.get('code') if t.get('code') not in ('', '—') else t.get('url')}", "day": DAY, "kind": t["kind"],
                      "code": t.get("code", ""), "subj": t.get("subj", ""), "cust": t.get("cust", ""), "dl": t.get("dl", ""), "url": t.get("url", ""),
                      "price": t.get("price"), "sum": t.get("sum", ""), "req": t.get("req") or [], "docs": t.get("docs") or [], "traps": t.get("traps") or [],
-                     "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"), "cats": t.get("cats") or [],
+                     "v": t.get("v", ""), "note": t.get("note", ""), "hint": t.get("hint"), "cats": t.get("cats") or [], "reg": t.get("reg"),
                      "tr": {L: {k: t.get(f"{k}_{L}") for k in ("subj", "sum", "req", "docs", "traps", "note") if t.get(f"{k}_{L}")} for L in ("ru", "en")},
                      "body": bodies.get((t["kind"], t.get("url")), "")})
     # one row per key (the same notice can appear twice in a day), and no NUL characters (Postgres text rejects them)
@@ -364,7 +365,8 @@ def main():
         cats = categorize(head, (r.get("spec") or "")[:3000])
         if ai_cats:  # AI categories first, rules add what AI missed
             cats = list(dict.fromkeys(ai_cats + [c for c in cats if c != "other"]))
-        out.append(dict(k=counters[kind], cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or code_from_title(r.get("title"))[:60] or "—", cust=cust or "—", subj=subj,
+        reg = region_of(f"{r.get('cust') or ''} {cust or ''}", r.get("title"), r.get("addr"), r.get("place"))
+        out.append(dict(k=counters[kind], reg=reg, cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or code_from_title(r.get("title"))[:60] or "—", cust=cust or "—", subj=subj,
                         appr=appr_date(r.get("appr")), items=items[:3], v=v, note=note, pub=r.get("pub", ""),
                         dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
                         **({"price": r["price"], "price_src": r.get("price_src", "")} if r.get("price") else {}),
@@ -386,8 +388,9 @@ def main():
             # take this pass's record, keeping the number the notice already has on the page
             if (incomplete(t) and not incomplete(n)) or (not t.get("ai") and n.get("ai")):
                 old["tenders"][i] = dict(n, k=t.get("k", n.get("k"))); repaired += 1; continue
-            for k in ("hint", "price", "price_src", "docs", "traps", "docs_ru", "docs_en", "traps_ru", "traps_en"):
+            for k in ("hint", "price", "price_src", "docs", "traps", "docs_ru", "docs_en", "traps_ru", "traps_en", "reg"):
                 if n.get(k) and not t.get(k): t[k] = n[k]
+            if "reg" in n: t.setdefault("reg", n["reg"])
         if repaired: print("backfill: repaired", repaired, "notices the earlier pass could not read")
         json.dump(data, open(DATA, "w"), ensure_ascii=False)
         print("backfill: existing day has", len(old["tenders"]), ">=", len(out), "- kept, extras merged")

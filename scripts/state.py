@@ -184,6 +184,7 @@ def public():
         for t in d["tenders"]:
             r = {"kind": t.get("kind", ""), "code": t.get("code", ""), "subj": t.get("subj", ""), "cust": t.get("cust", ""),
                  "dl": t.get("dl", ""), "cats": t.get("cats") or ["other"], "v": "risk" if t.get("v") == "risk" else ""}
+            if "reg" in t: r["reg"] = t["reg"]   # region key, "" = not clear (no key: notice processed before regions existed)
             if not r["code"] and t.get("url"): r["url"] = t["url"]
             ts.append(r)
         out["days"].append({"date": d["date"], "tenders": ts})

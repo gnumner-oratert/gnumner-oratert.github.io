@@ -11,6 +11,7 @@ import io, json, os, re, subprocess, sys, tempfile, zipfile, html
 from urllib.parse import quote, urljoin
 import requests
 from bs4 import BeautifulSoup
+from regions import delivery_places
 
 DAY = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else "out"
@@ -156,7 +157,8 @@ def hdr(tx):
     return dict(code=g(r"[Ծծ]ածկագիր[ըն]?\s*[`՝:\-–]*\s*[«\"]?([^\n»\"]+)"),
                 cust=g(r"Պատվիրատու[ն]?\s*[`՝:]?\s*([^\n]+?)(?:,\s*որը|\n)"),
                 appr=g(r"հաստատված\s+է\s+գնահատող\s+հանձնաժողովի\s*([^\n]+)"),
-                subj=g(r"կնքել\s+([^\n]{0,160}?)\s+պայմանագ"))
+                subj=g(r"կնքել\s+([^\n]{0,160}?)\s+պայմանագ"),
+                addr=g(r"Պատվիրատու[ն]?\s*[`՝:]?[^\n]{0,250}?որը\s+գտնվում\s+է\s+([^\n]{3,200}?)\s+հասցեում"))
 
 def tech_spec(tx):
     tx = re.sub(r"[ \t\xa0]+", " ", tx); tx = re.sub(r"\s*\n\s*", "\n", tx); tx = re.sub(r"(\s*\|\s*)+", " | ", tx)
@@ -325,7 +327,8 @@ def process(item):
         if t: spec += f"\n[ՖԱՅԼ {n}]\n" + re.sub(r"[ \t]+", " ", t)[:15000]
     xl = [(n, t) for n, t in xl if not any(n == m for m, _ in tb)]
     if len(spec) < 600 and xl: spec += "".join(f"\n[XLSX {n}]\n{t[:15000]}" for n, t in xl[:2])
-    rec.update(hdr(best["tx"]) if best else dict(code="", cust="", appr="", subj=""))
+    rec.update(hdr(best["tx"]) if best else dict(code="", cust="", appr="", subj="", addr=""))
+    rec["place"] = delivery_places((best["tx"] if best else "") + "\n" + spec)   # where the goods go, for the region
     if rec.get("ea"):
         rec["code"] = rec["ea"]["code"] or rec["code"]; rec["cust"] = rec["ea"]["cust"] or rec["cust"]
     rec["pick"] = best["name"] if best else ""
