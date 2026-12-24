@@ -348,5 +348,7 @@ if __name__ == "__main__":
         try: r = process(it)
         except Exception as e: r = dict(it, err=str(e)[:200], spec="", spec_len=0, brands=[], brand_ctx=[], kw={}, items=[], n_items=0, url=it["href"], code="", cust="", appr="", subj="")
         r["k"] = i; res.append(r)
-        print(f"#{i} {r.get('kind')} {r.get('src')} spec={r['spec_len']} brands={len(r['brands'])} price={r.get('price')}/{r.get('price_src','')} {r.get('err','')}", file=sys.stderr)
+        print(f"#{i} {r.get('kind')} {r.get('src')} spec={r['spec_len']} brands={len(r['brands'])} price={r.get('price')}/{r.get('price_src','')} {r.get('err','')}"
+              + (f" files={len(r.get('files') or [])} code={'yes' if r.get('code') else 'NO'} {it.get('href', '')}" if not r.get("code") else "")
+              + (f" warn={r['warn_files'][0][:120]}" if r.get("warn_files") else ""), file=sys.stderr)
     json.dump(res, open(os.path.join(OUT, "tenders.json"), "w"), ensure_ascii=False, indent=1)
