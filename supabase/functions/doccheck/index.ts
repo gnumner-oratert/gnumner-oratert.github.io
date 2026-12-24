@@ -33,7 +33,7 @@ Check, and report only real findings from this text:
 4. Inconsistencies: dates, quantities, amounts or names that differ between parts of the text.
 5. Requirements that may unduly limit competition and lead to complaints.
 
-Write in Armenian, politely (capitalized Դուք, Ձեր, Ձեզ), with the Armenian question mark ՞ on the stressed vowel. Plain
+Write in Armenian, politely (capitalized Դուք, Ձեր, Ձեզ), with the Armenian question mark ՞ on the stressed vowel and the Armenian full stop ։ (never the Latin colon : at the end of a sentence). Plain
 text with this minimal markup only: a line starting with "## " is a section heading, a line starting with "- " is a point.
 Start with one or two sentences: the overall impression. Then up to five sections, most important first. In each point:
 start with 🔴 (important: likely to cause delays, disputes or a complaint) or 🟡 (advice), quote at most a few words of the
@@ -115,7 +115,9 @@ Deno.serve(async (req) => {
     return json(req, 503, { error: "ai_unavailable", status: r.status, type });
   }
   const out = await r.json();
-  const answer = (out.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("").trim();
+  // a Latin ":" ending an Armenian sentence becomes the Armenian full stop "։" (times like 12:00 and links are left alone)
+  const answer = (out.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("").trim()
+    .replace(/([\u0531-\u0587»)\d])[ \t]*:(?=\s|$)/g, "$1։");
   if (!answer) {
     console.log("doccheck: empty answer", out.stop_reason, JSON.stringify(out.usage || {}));
     return json(req, 503, { error: "ai_empty", status: out.stop_reason || "" });
