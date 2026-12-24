@@ -349,14 +349,28 @@ def load():
     if LOCAL:
         d = json.load(open(LOCAL, encoding="utf8"))
         if isinstance(d, list): d = {"subscribers": d}
-        return d["subscribers"], d.get("clients", []), d.get("tracked", []), {}
+        return d["subscribers"], d.get("clients", []), d.get("tracked", []), {}, {}
     subs = sb_get("subscribers?select=*")
     clients = sb_get("clients?select=*")
     tomorrow = str(TODAY + dt.timedelta(days=1))
     tracked = [x for x in sb_get("tracked?select=*&reminded=eq.false") if (x.get("dl") or "")[:10] == tomorrow]
     # notices already sent today, per subscriber (a later run sends only the new ones)
     sent = {s["subscriber_id"]: set(s.get("keys") or []) for s in sb_get(f"sends?select=subscriber_id,keys&day=eq.{DAY}")}
-    return subs, clients, tracked, sent
+    # deliveries that partly failed today (e.g. the mail service was down): which channels already got what,
+    # so a later run sends only the missing part (see v9t-send-retry.sql)
+    retry = {}
+    try:
+        retry = {r["subscriber_id"]: r for r in sb_get(f"send_retry?select=*&day=eq.{DAY}")
+                 if r.get("got") is not None or r.get("legal_ok") is not None}
+    except Exception as ex: print("send_retry:", ex, file=sys.stderr)   # table missing: old behaviour
+    return subs, clients, tracked, sent, retry
+
+
+def retry_put(sid, fields):
+    """Remember (or clear) a partly failed delivery for this subscriber and day. Never fails the run."""
+    if DRY or TEST: return
+    try: sb_post("send_retry", {"subscriber_id": sid, "day": DAY, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(), **fields})
+    except Exception as ex: print("send_retry:", ex, file=sys.stderr)
 
 
 def effective(s):
@@ -960,7 +974,7 @@ def main():
     if not LOCAL and not (SB and SKEY):
         print("notify: SUPABASE_URL / SUPABASE_SERVICE_KEY not set - skipped"); return 0
     notices = day_notices()
-    subs, clients, tracked, sent = load()
+    subs, clients, tracked, sent, retry = load()
     legal_all = []
     if not LOCAL:
         try:   # legal changes for consultant plans (legal.py collects them at 06:13)
@@ -969,12 +983,16 @@ def main():
             legal_all = dedup_legal(legal_all)
         except Exception as ex: print("legal items:", ex, file=sys.stderr)
     # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
-    # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing again.
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and sent and not (TEST or DRY):
+    # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing new.
+    # It only retries what the morning run failed to deliver, and only on the channels that missed it.
+    retry_only = os.environ.get("GITHUB_EVENT_NAME") == "schedule" and bool(sent or retry) and not (TEST or DRY)
+    if retry_only and not retry:
         print("notify", DAY, "- already sent by the morning run, backup run skipped"); return 0
+    if retry_only:
+        print("notify", DAY, f"- backup run: retrying {len(retry)} failed deliveries of the morning run")
     if TEST:
         subs = [s for s in subs if TEST in ((s.get("email") or "").lower(), (s.get("company") or "").strip().lower())]
-        sent, tracked = {}, []
+        sent, tracked, retry = {}, [], {}
         print("TEST send to", len(subs), "subscriber(s)")
     bl, soon = public_json("blacklist.json"), public_json("soon.json")
     privs = load_private()
@@ -1016,11 +1034,14 @@ def main():
         return send_mail(to, subject, body, text, unsub, **kw) if BREVO else False
 
     for s in subs:
+        # a partly failed delivery earlier today: got = {channel: keys it already received}, keys = what was tried
+        pend = retry.get(s["id"]) if (retry.get(s["id"]) or {}).get("got") is not None else None
+        if retry_only and not pend: continue   # backup run: only the subscribers the morning run did not reach
         state = effective(s)
         if state in ("paused", "expired", "blocked"): stats["inactive"] += 1; log.append((s, state, 0, "")); continue
         if s.get("plan") in ACC: log.append((s, "acc", 0, "")); continue   # gets only the separate legal e-mail (send_legal)
         lang = lang_of(s)
-        if WEEKLY and not TEST and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
+        if WEEKLY and not TEST and not retry_only and s.get("weekly_on", True) and s.get("weekly_sent") != str(TODAY):
             mine_w = [c for c in clients if c["owner"] == s["id"]] if s.get("plan") in CONSULT else []
             wg = [("", matches(s, week, s.get("only_flagged")), set(s.get("categories") or []), None)]
             for c in mine_w:
@@ -1042,11 +1063,30 @@ def main():
             label = f"{c['company']} ({tr('tin', lang)} {c['tin']})" if c.get("tin") else c["company"]
             groups.append((label, matches(c, notices), set(c.get("categories") or []), c))
         mine_p = private_for(s, mine, privs)
+        if retry_only:   # backup run: resend only what the morning run tried, never anything new
+            tried = set(pend.get("keys") or [])
+            groups = [(g[0], [t for t in g[1] if nkey(t) in tried], g[2], g[3]) for g in groups]
+            mine_p = [p for p in mine_p if p["key"] in tried]
         if done is not None:
             groups = [(g[0], [t for t in g[1] if nkey(t) not in done], g[2], g[3]) for g in groups]
             mine_p = [p for p in mine_p if p["key"] not in done]
-            if not any(g[1] for g in groups) and not mine_p: stats["already"] += 1; log.append((s, "already", 0, "")); continue
         if TEST: groups = [(g[0], g[1][:10], g[2], g[3]) for g in groups]
+        got = {k: set(v or []) for k, v in ((pend or {}).get("got") or {}).items()}
+
+        def for_ch(ch, groups=groups, mine_p=mine_p, got=got):
+            """What one channel still has to get: today's alert minus what that channel already received."""
+            have = got.get(ch)
+            if not have: return groups, mine_p
+            return ([(g[0], [t for t in g[1] if nkey(t) not in have], g[2], g[3]) for g in groups],
+                    [p for p in mine_p if p["key"] not in have])
+        ch_keys = lambda c: {nkey(t) for g in c[0] for t in g[1]} | {p["key"] for p in c[1]}
+        chans = (["mail"] if s.get("email_on", True) else []) + (["tg"] if s.get("telegram_chat_id") else [])
+        todo = {ch: for_ch(ch) for ch in chans}
+        todo = {ch: c for ch, c in todo.items() if ch_keys(c)}
+        if (done is not None or pend) and not todo and not ch_keys(for_ch("push")):
+            stats["already"] += 1; log.append((s, "already", 0, ""))
+            if pend and not (DRY or TEST): retry_put(s["id"], {"got": None})   # nothing left to deliver
+            continue
         new_keys = {nkey(t) for g in groups for t in g[1]} | {p["key"] for p in mine_p}
         rem = [r for r in tracked if r["subscriber_id"] == s["id"]]
         alerts = partner_alerts(s, bl, lang)
@@ -1056,7 +1096,7 @@ def main():
         if s.get("plan") in WATCH: alerts, sn = [], []   # Monitoring plans: flagged notices only
 
         # monthly report for consultants (1st of the month)
-        if REPORT_DAY and not TEST and mine and month:
+        if REPORT_DAY and not TEST and not retry_only and mine and month:
             profiles = [(s.get("company") or tr("you", lang), s)] + [(c["company"], c) for c in mine]
             subj, body, text = report(s, profiles, month, month_start)
             if s.get("email_on", True) and deliver(s["email"], subj, body, text, f"{site(lang)}/unsub.html?t={s['unsub_token']}", f"{s['id']}.report"):
@@ -1090,45 +1130,71 @@ def main():
         subject, body, text, unsub = r
         if TEST: subject = "[Test] " + subject
         n = len({nkey(t) for g in groups for t in g[1]})
-        ok = True
-        if s.get("email_on", True):
-            for i, to in enumerate(recipients(s)):
-                ok = deliver(to, subject, body, text, unsub, f"{s['id']}{'.cc' + str(i) if i else ''}") and ok
-            stats["mail"] += ok
-        if s.get("telegram_chat_id"):
-            msgs = telegram_messages(groups, rem, alerts, sn, lang, s.get("plan") in WATCH, private=mine_p)
+        ok, okch = True, []   # okch: channels that received their part in this run
+        if "mail" in todo:
+            mg, mp = todo["mail"]
+            mr = r if mg is groups else render(s, state, mg, rem, alerts, sn, private=mp)   # only the part mail missed
+            if mr:
+                msub = subject if mr is r else ("[Test] " if TEST else "") + mr[0]
+                mok = True
+                for i, to in enumerate(recipients(s)):
+                    mok = deliver(to, msub, mr[1], mr[2], mr[3], f"{s['id']}{'.cc' + str(i) if i else ''}") and mok
+                stats["mail"] += mok
+                ok = ok and mok
+                if mok: okch.append("mail")
+        if "tg" in todo:
+            tgg, tgp = todo["tg"]
+            msgs = telegram_messages(tgg, rem, alerts, sn, lang, s.get("plan") in WATCH, private=tgp)
             if s.get("plan") in WATCH: msgs[-1] += "\n<i>" + e(tr("w_dis", lang)) + "</i>"
             if TEST: msgs[0] = "🧪 <b>Test</b>\n" + msgs[0]
+            tok = True
             if DRY:
                 open(os.path.join("out_mail", f"{s['id']}.tg.txt"), "w", encoding="utf8").write("\n---\n".join(
                     tg_text(m) + ("\n[" + " | ".join(b["text"] for r in m["kb"] for b in r) + "]" if isinstance(m, dict) else "") for m in msgs))
             elif TG:
-                ok = send_tg(s["telegram_chat_id"], with_app(msgs, lang)) and ok; stats["telegram"] += 1
+                tok = send_tg(s["telegram_chat_id"], with_app(msgs, lang)); stats["telegram"] += 1
+            ok = ok and tok
+            if tok: okch.append("tg")
         if not DRY and not TEST:
-            stats["push"] += send_push(s["id"], len(new_keys), lang) > 0
+            pk = ch_keys(for_ch("push"))   # a retry does not buzz the phone again for the same notices
+            if pk and send_push(s["id"], len(pk), lang) > 0:
+                stats["push"] += 1; okch.append("push")
         # consultant: each client that asked for it gets their own copy, from the consultant
-        for (label, items, cats, c) in groups[1:]:
+        cg = for_ch("copy")[0]
+        copies, cok = 0, True
+        for (label, items, cats, c) in cg[1:]:
             if not (items and c.get("send_copy") and c.get("email")): continue
             cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "paid_until": "2999-12-31"}
             cr = render(cs, "active", [("", items, cats, c)], [], partner_alerts(c, bl, lang), [], copy_by=s.get("company") or BRAND)
-            if cr and deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
-                              sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
+            if not cr: continue
+            copies += 1
+            if deliver(c["email"], cr[0], cr[1], cr[2], cr[3], f"{s['id']}.copy.{c['id']}",
+                       sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]):
                 stats["client_copies"] += 1
+            else: cok = False
+        if copies and cok: okch.append("copy")
         chan = ("✉️" if s.get("email_on", True) else "") + ("📲" if s.get("telegram_chat_id") and TG and str(s["telegram_chat_id"]) not in TG_GONE else "")
         log.append((s, "sent" if ok else "failed", n, chan))
         if DRY or TEST: continue
+        tried = new_keys | set((pend or {}).get("keys") or [])
         if ok:
             for p in mine_p: p_sent[p["id"]] += 1
-            keys = sorted((done or set()) | new_keys)
+            keys = sorted((done or set()) | tried)
             sb_post("sends", {"subscriber_id": s["id"], "day": DAY, "n": len(keys), "keys": keys})
             for x in rem: sb_patch(f"tracked?id=eq.{x['id']}", {"reminded": True})
+            if pend: retry_put(s["id"], {"got": None})
         else:
             stats["failed"] += 1
+            # remember which channel already got what, so the backup run (or a run by hand) sends only the missing part
+            for ch in okch:
+                got[ch] = got.get(ch, set()) | (ch_keys(todo[ch]) if ch in todo else new_keys)
+            retry_put(s["id"], {"got": {k: sorted(v) for k, v in got.items()}, "keys": sorted(tried)})
         time.sleep(0.3)
     if legal_all and not TEST:
-        stats["legal"] = send_legal(subs, clients, legal_all, deliver)
+        stats["legal"] = send_legal(subs, clients, legal_all, deliver, retry, only_pending=retry_only)
+    if retry_only: stats["retry_run"] = True
     print("notify", DAY, len(notices), "notices", stats)
-    if privs and not (DRY or TEST):
+    if privs and not (DRY or TEST) and not retry_only:   # a backup retry must not overwrite the morning counts
         for pid, k in p_sent.items():   # private_submissions.py then tells the buyer how many suppliers got it
             try: sb_patch(f"private_tenders?id=eq.{pid}", {"alert_day": DAY, "sent_count": k})
             except Exception as ex: print("private tender sent count:", ex, file=sys.stderr)
@@ -1184,32 +1250,54 @@ def legal_tg(items, lang):
     return pack_tg(f"⚖️ <b>{e(tr('lg_h', lang))}</b> · {fmt_day(str(TODAY), lang)}" + SEP, blocks, "\n\n" + e(regards_text(lang)))
 
 
-def send_legal(subs, clients, legal_all, deliver):
-    """Separate e-mail / Telegram message with legal changes, so they never mix with the tender alert."""
+def send_legal(subs, clients, legal_all, deliver, retry=None, only_pending=False):
+    """Separate e-mail / Telegram message with legal changes, so they never mix with the tender alert.
+    If one channel failed earlier today, retry[sid] has legal_ok (channels that already got the batch up to
+    legal_to): those channels get only newer items, the others the whole batch. only_pending: backup run."""
+    retry = retry or {}
     n = 0
     for s in subs:
         if effective(s) in ("paused", "expired", "blocked"): continue
+        rt = retry.get(s["id"]) or {}
+        lok, lto = rt.get("legal_ok"), rt.get("legal_to") or 0
+        if only_pending and lok is None: continue
         items = legal_for(s, legal_all)
         if not items: continue
         lang = lang_of(s)
-        ok = True
+        part = lambda ch: [x for x in items if x["id"] > lto] if lok and ch in lok else items
+        ok, okch = True, []
         try:
-            subj, body, text, unsub = legal_mail(s, items)
-            if s.get("email_on", True): ok = deliver(s["email"], subj, body, text, unsub, f"{s['id']}.legal") and ok
-            if s.get("telegram_chat_id"):
-                msgs = legal_tg(items, lang)
+            if s.get("email_on", True) and part("mail"):
+                subj, body, text, unsub = legal_mail(s, part("mail"))
+                mok = deliver(s["email"], subj, body, text, unsub, f"{s['id']}.legal")
+                ok = ok and mok
+                if mok: okch.append("mail")
+            if s.get("telegram_chat_id") and part("tg"):
+                msgs = legal_tg(part("tg"), lang)
+                tok = True
                 if DRY: open(os.path.join("out_mail", f"{s['id']}.legal.tg.txt"), "w", encoding="utf8").write("\n---\n".join(msgs))
-                elif TG: ok = send_tg(s["telegram_chat_id"], msgs) and ok
-            if s.get("plan") in ("consult_pro", "consult_pro_y"):   # PRO: copies to the clients who asked for them, by their topics
+                elif TG: tok = send_tg(s["telegram_chat_id"], msgs)
+                ok = ok and tok
+                if tok: okch.append("tg")
+            if s.get("plan") in ("consult_pro", "consult_pro_y") and part("copy"):   # PRO: copies to the clients who asked for them, by their topics
+                copies, cok = 0, True
                 for c in [c for c in clients if c["owner"] == s["id"] and c.get("legal_copy") and c.get("email")]:
-                    ci = [x for x in items if set(c.get("legal_topics") or []) & set(x.get("topics") or [])]
+                    ci = [x for x in part("copy") if set(c.get("legal_topics") or []) & set(x.get("topics") or [])]
                     if not ci: continue
                     cs = {"company": c["company"], "lang": lang, "unsub_token": "", "reply_to": s["email"], "plan": s.get("plan")}
                     cj, cb, ct, cu = legal_mail(cs, ci, copy_by=s.get("company") or BRAND)
-                    deliver(c["email"], cj, cb, ct, cu, f"{s['id']}.legal.{c['id']}", sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"])
+                    copies += 1
+                    cok = deliver(c["email"], cj, cb, ct, cu, f"{s['id']}.legal.{c['id']}", sender_name=f"{s.get('company') or BRAND} via {BRAND}", reply_to=s["email"]) and cok
+                if copies and cok: okch.append("copy")
             n += 1
-            if ok and not DRY:
-                sb_patch(f"subscribers?id=eq.{s['id']}", {"legal_last_id": max(x["id"] for x in items)})
+            if not (DRY or TEST):
+                top = max(x["id"] for x in items)
+                if ok:
+                    sb_patch(f"subscribers?id=eq.{s['id']}", {"legal_last_id": top})
+                    if lok is not None: retry_put(s["id"], {"legal_ok": None, "legal_to": None})
+                else:   # channels that now have everything up to `top`: sent now, or had it and nothing newer came
+                    have = sorted({ch for ch in ("mail", "tg", "copy") if ch in okch or (lok and ch in lok and not part(ch))})
+                    retry_put(s["id"], {"legal_ok": have, "legal_to": top})
         except Exception as ex:
             print("legal send", s.get("pay_code") or s["id"], ex, file=sys.stderr)
         time.sleep(0.3)
@@ -1238,6 +1326,8 @@ def admin_report(log, stats, notices, subs):
                         and not s.get("paid_until") and (s.get("trial_until") or "") == d]
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=4))).strftime("%H:%M")
     rows = [("head", f"{BRAND} · {hy_date(str(TODAY))} · ուղարկված է {now}-ին")]
+    if stats.get("retry_run"):
+        rows.append(("info", "Պահուստային հավաք. նորից ուղարկվել են միայն առավոտյան չհասած ծանուցումները"))
     rows.append(("ok", f"Ծանուցում ստացել է՝ {len(sent)} բաժանորդ (էլ. փոստ՝ {sum('✉️' in x[3] for x in sent)}, Telegram՝ {sum('📲' in x[3] for x in sent)})"))
     rows += [("li", f"{name(x[0])} — {x[2]} հայտ. {x[3]}") for x in sent[:30]]
     dd = dt.date.fromisoformat(DAY[:10])
