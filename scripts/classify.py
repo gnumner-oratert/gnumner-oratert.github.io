@@ -42,8 +42,28 @@ def subj_of(r):
     if m and r.get("kind") != "gnanshum": return norm(m[-1])[:100]
     s = norm(r.get("subj"))
     if s: return (s[0].upper() + s[1:])[:110]
-    m = re.search(r"(?:համար[`՝]?\s+)(.{5,120}?)\s+(?:ձեռքբեր|ձեռք բեր|գնման|մատակար)", t)
-    return norm(m.group(1) if m else t)[:110]
+    # from the title: "... կարիքների համար էլեկտրաէներգիայի մատակարարման ծառայությունների ձեռքբերում" - stop at "ձեռքբեր" first,
+    # so "մատակարարման" inside the subject does not cut it to one word
+    m = (re.search(r"(?:համար[`՝]?\s+)(.{5,120}?)\s+(?:ձեռքբեր|ձեռք բեր)", t)
+         or re.search(r"(?:համար[`՝]?\s+)(.{5,120}?)\s+(?:գնման|մատակար)", t))
+    s = re.sub(r"(?:ՀՀ\s+)?" + CODE_RE.pattern + r"\s*ծածկագրով\s*", "", norm(m.group(1) if m else t))
+    return (s[0].upper() + s[1:])[:110] if s else ""
+
+# when no document could be read (not yet uploaded, the site did not answer), the title still has the code and the buyer
+CODE_RE = re.compile(r"([Ա-ՖA-Z0-9][Ա-ՖA-Z0-9\-]*-\s?(?:ԳՀ|ԷԱՃ|ԲՄ|ՀՄԱ)[Ա-Ֆ]*\s?-\s?\d{2,4}/\d{1,4})")
+def code_from_title(t):
+    m = CODE_RE.search(t or ""); return re.sub(r"\s+", "", m.group(1)) if m else ""
+
+def cust_from_title(t):
+    t = norm(t)
+    m = re.search(r"[«\"“<]{1,2}([^»\"”>]{3,100})[»\"”>]{1,2}\s*([Ա-Ֆ]{2,5})?", t)   # «Name» ՊՈԱԿ
+    if m and not re.search(r"ԳՀ|ԷԱՃ|ԲՄ|\d{2}/\d", m.group(1)):
+        return norm(f"«{m.group(1)}» {m.group(2) or ''}")[:110]
+    m = re.search(r"^(.{5,110}?)\s*(?:-ի|-ն)?\s+(?:կարիքների|կողմից)", t)          # "ՀՀ ... ծառայության կարիքների համար"
+    return re.sub(r"\s+\d{4}\s*թ(?:վականի|\.)?$", "", m.group(1)).strip(" ,-") if m else ""
+
+def incomplete(t):
+    return (t.get("code") or "—") == "—" or (t.get("cust") or "—") == "—"
 
 def items_of(r):
     out = []
@@ -305,7 +325,7 @@ def main():
         kind = r.get("kind", "gnanshum"); counters[kind] += 1
         v, note = rule_verdict(r)
         ai_sum, ai_req, ai_cats, ai_tr, ai_docs, ai_traps = "", [], [], {}, [], []
-        subj, cust, items = subj_of(r), short_cust(r.get("cust") or ""), items_of(r)
+        subj, cust, items = subj_of(r), short_cust(r.get("cust") or "") or cust_from_title(r.get("title")), items_of(r)
         hit = cache.get((kind, r.get("url") or r.get("href")))
         if hit:
             reused += 1
@@ -344,7 +364,7 @@ def main():
         cats = categorize(head, (r.get("spec") or "")[:3000])
         if ai_cats:  # AI categories first, rules add what AI missed
             cats = list(dict.fromkeys(ai_cats + [c for c in cats if c != "other"]))
-        out.append(dict(k=counters[kind], cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or "—", cust=cust or "—", subj=subj,
+        out.append(dict(k=counters[kind], cats=cats, sum=ai_sum, req=ai_req, cpvs=list(dict.fromkeys(re.findall(r"\b([0-4689]\d{7})(?:/\d+)?\b", r.get("spec") or "")))[:12], kind=kind, code=norm(r.get("code"))[:60] or code_from_title(r.get("title"))[:60] or "—", cust=cust or "—", subj=subj,
                         appr=appr_date(r.get("appr")), items=items[:3], v=v, note=note, pub=r.get("pub", ""),
                         dl=(ea.get("deadline") or r.get("dl") or "")[:16], src=r.get("src", ""), url=r.get("url") or r.get("href"),
                         **({"price": r["price"], "price_src": r.get("price_src", "")} if r.get("price") else {}),
@@ -358,11 +378,17 @@ def main():
     if os.environ.get("BACKFILL") and old and len(old["tenders"]) >= len(out):
         # keep the day as it is, only add what the earlier pass did not have (price hints, prices, checklist) and refresh the notices table
         new = {(t["kind"], t.get("url")): t for t in out}
-        for t in old["tenders"]:
+        repaired = 0
+        for i, t in enumerate(old["tenders"]):
             n = new.get((t.get("kind"), t.get("url")))
             if not n: continue
+            # the earlier pass could not read this notice (documents not uploaded yet or the site did not answer) and this pass could:
+            # take this pass's record, keeping the number the notice already has on the page
+            if (incomplete(t) and not incomplete(n)) or (not t.get("ai") and n.get("ai")):
+                old["tenders"][i] = dict(n, k=t.get("k", n.get("k"))); repaired += 1; continue
             for k in ("hint", "price", "price_src", "docs", "traps", "docs_ru", "docs_en", "traps_ru", "traps_en"):
                 if n.get(k) and not t.get(k): t[k] = n[k]
+        if repaired: print("backfill: repaired", repaired, "notices the earlier pass could not read")
         json.dump(data, open(DATA, "w"), ensure_ascii=False)
         print("backfill: existing day has", len(old["tenders"]), ">=", len(out), "- kept, extras merged")
         try: store_notices(old["tenders"], bodies)
