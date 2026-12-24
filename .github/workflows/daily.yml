@@ -82,6 +82,8 @@ jobs:
           python3 scripts/fetch_tenders.py "$DAY" out_a achurd   2> log_a.txt &
           wait
           tail -n 3 log_g.txt log_b.txt log_a.txt
+          echo "--> notices whose documents could not be read (no code found):"
+          grep -h "code=NO\|warn=" log_g.txt log_b.txt log_a.txt | head -40 || true
 
       - name: Classify
         env:
