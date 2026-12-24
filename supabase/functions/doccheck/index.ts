@@ -61,11 +61,16 @@ Deno.serve(async (req) => {
   const { data: u } = await admin.auth.getUser(jwt);
   if (!u?.user) return json(req, 401, { error: "auth" });
 
+  // admins may run it to test (no limit, not logged); everyone else must be a buyer with a running trial or payment
+  const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: isAdmin } = await asUser.rpc("is_admin");
   const { data: b } = await admin.from("buyers").select("id,blocked,ctr_trial_until,ctr_paid_until").eq("id", u.user.id).maybeSingle();
-  if (!b) return json(req, 403, { error: "not_buyer" });
-  if (b.blocked) return json(req, 403, { error: "blocked" });
-  const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);   // Yerevan
-  if (!((b.ctr_trial_until && b.ctr_trial_until >= today) || (b.ctr_paid_until && b.ctr_paid_until >= today))) return json(req, 402, { error: "inactive" });
+  if (!isAdmin) {
+    if (!b) return json(req, 403, { error: "not_buyer" });
+    if (b.blocked) return json(req, 403, { error: "blocked" });
+    const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);   // Yerevan
+    if (!((b.ctr_trial_until && b.ctr_trial_until >= today) || (b.ctr_paid_until && b.ctr_paid_until >= today))) return json(req, 402, { error: "inactive" });
+  }
 
   let p: { kind?: string; text?: string };
   try { p = await req.json(); } catch { return json(req, 400, { error: "bad_request" }); }
@@ -74,24 +79,42 @@ Deno.serve(async (req) => {
   if (text.length < 200) return json(req, 400, { error: "too_short" });
   if (text.length > MAX_CHARS) return json(req, 413, { error: "too_long", max: MAX_CHARS });
 
-  const since = new Date(Date.now() - 864e5).toISOString();
-  const { count } = await admin.from("doccheck_log").select("id", { count: "exact", head: true }).eq("buyer_id", b.id).gte("created_at", since);
-  if ((count || 0) >= LIMIT) return json(req, 429, { error: "limit", limit: LIMIT });
+  let count = 0;
+  if (b && !isAdmin) {
+    const since = new Date(Date.now() - 864e5).toISOString();
+    count = (await admin.from("doccheck_log").select("id", { count: "exact", head: true }).eq("buyer_id", b.id).gte("created_at", since)).count || 0;
+    if (count >= LIMIT) return json(req, 429, { error: "limit", limit: LIMIT });
+  }
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 140_000);
+  let r: Response;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", signal: ctl.signal,
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: MODEL, max_tokens: 3000,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: `Document type: ${KINDS[kind]}.\n<document>\n${text}\n</document>` }],
     }),
-  });
-  if (!r.ok) { console.error("anthropic", r.status, (await r.text()).slice(0, 300)); return json(req, 503, { error: "ai_unavailable" }); }
+    });
+  } catch (e) {
+    console.log("doccheck: anthropic fetch failed", String(e));
+    return json(req, 503, { error: "ai_unavailable", status: ctl.signal.aborted ? "timeout" : "network" });
+  } finally { clearTimeout(timer); }
+  if (!r.ok) {
+    const body = (await r.text()).slice(0, 400);
+    console.log("doccheck: anthropic", r.status, body);
+    let type = ""; try { type = JSON.parse(body).error?.type || ""; } catch (_) { /* not JSON */ }
+    return json(req, 503, { error: "ai_unavailable", status: r.status, type });
+  }
   const out = await r.json();
   const answer = (out.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("").trim();
-  if (!answer) return json(req, 503, { error: "ai_unavailable" });
+  if (!answer) {
+    console.log("doccheck: empty answer", out.stop_reason, JSON.stringify(out.usage || {}));
+    return json(req, 503, { error: "ai_empty", status: out.stop_reason || "" });
+  }
   const tokens = (out.usage?.input_tokens || 0) + (out.usage?.output_tokens || 0) + (out.usage?.cache_read_input_tokens || 0);
-  await admin.from("doccheck_log").insert({ buyer_id: b.id, kind, chars: text.length, tokens });
-  return json(req, 200, { answer, left: LIMIT - (count || 0) - 1, cut: out.stop_reason === "max_tokens" });
+  if (b && !isAdmin) await admin.from("doccheck_log").insert({ buyer_id: b.id, kind, chars: text.length, tokens });
+  return json(req, 200, { answer, left: isAdmin ? LIMIT : LIMIT - count - 1, cut: out.stop_reason === "max_tokens", tokens });
 });
