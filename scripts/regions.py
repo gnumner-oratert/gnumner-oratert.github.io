@@ -63,6 +63,8 @@ NATIONAL = re.compile(r"նախարարություն|կոմիտե|վարչապե
                       r"սահմանադրական|վճռաբեկ|հայփոստ|միասնական սոցիալական|էլեկտրական ցանցեր|գազպրոմ|քրեակատարողական|"
                       r"հայանտառ|էլեկտրաէներգետիկական համակարգի|հարկադիր կատարում|ոստիկանություն|փրկարար|վերահսկողական|"
                       r"տեսչական մարմին|հանրապետական|հանձնաժողով|ապահովագրության հիմնադրամ")
+# "Երևանի պետական համալսարանի Իջևանի մասնաճյուղ": the branch's own place wins over the parent's
+_BRANCH = re.compile(r"([^\s,«»]+)\s+(?:մասնաճյուղ|տարածքային\s+(?:ստորաբաժանում|բաժին|կենտրոն))")
 _DELIVERY = re.compile(r"(?:մատակարարման|ծառայության\s+մատուցման|աշխատանքների\s+կատարման|առաքման)\s+(?:վայր|հասցե)[^\n]{0,220}", re.I)
 
 
@@ -84,7 +86,11 @@ def region_of(cust="", title="", addr="", text=""):
     for m in _DELIVERY.finditer(_n((text or "")[:60000])):
         r = _match(m.group(0))
         if r: return r
-    r = _match(_n(f"{cust or ''} {title or ''}"))
+    name = _n(f"{cust or ''} {title or ''}")
+    for m in _BRANCH.finditer(name):
+        r = _match(m.group(1))
+        if r: return r
+    r = _match(name)
     if r: return r
     if addr and not NATIONAL.search((cust or "").lower()):
         return _match(_n(addr))
