@@ -386,8 +386,16 @@ def effective(s):
     return "expired"
 
 
+def in_regions(prof, t):
+    """Region filter: no regions chosen = whole Armenia; a notice whose region is not clear (or that was processed before
+    regions existed) is always sent, so nothing is missed."""
+    regs = set(prof.get("regions") or [])
+    return not regs or not t.get("reg") or t["reg"] in regs
+
+
 def matches(prof, notices, only_flagged=False):
     cats, kinds = set(prof.get("categories") or []), set(prof.get("kinds") or KIND)
+    notices = [t for t in notices if in_regions(prof, t)]
     if prof.get("plan") in WATCH:
         out = [t for t in notices if t.get("kind") in kinds and t.get("v") in ("risk", "warn")]
         return sorted(out, key=lambda t: (0 if t.get("v") == "risk" else 1, t.get("dl") or "9999"))
