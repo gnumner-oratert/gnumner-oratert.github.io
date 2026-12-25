@@ -1,0 +1,38 @@
+name: Announcement
+
+# One-off announcement to subscribers (scripts/announce.py). "test" sends only to the admins; "send" to all
+# active and trial subscribers who get tender alerts. Run "test" first and check the e-mail and Telegram.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = admins only, send = all subscribers"
+        required: true
+        default: "test"
+        type: choice
+        options: [test, send]
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Send
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          BRAND: ${{ vars.BRAND }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+        run: cd scripts && python3 announce.py "${{ github.event.inputs.mode }}"
