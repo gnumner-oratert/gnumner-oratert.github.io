@@ -151,11 +151,18 @@ def score(n):
 
 # ---------- field extraction ----------
 def norm(s): return re.sub(r"\s+", " ", s or "").strip()
+CODE_SHAPE = re.compile(r"([Ա-ՖA-Z0-9][Ա-ՖA-Z0-9\-]*-\s?(?:ԳՀ|ԷԱՃ|ԲՄ|ՀՄԱ|ՀԲՄ)[Ա-Ֆ]*\s?-\s?\d{2,4}/\d{1,4}[Ա-Ֆ]?)")
+
 def hdr(tx):
     def g(p):
         m = re.search(p, tx, re.I); return norm(m.group(1))[:250] if m else ""
-    return dict(code=g(r"[Ծծ]ածկագիր[ըն]?\s*[`՝:\-–]*\s*[«\"]?([^\n»\"]+)"),
-                cust=g(r"Պատվիրատու[ն]?\s*[`՝:]?\s*([^\n]+?)(?:,\s*որը|\n)"),
+    code = g(r"[Ծծ]ածկագիր[ըն]?\s*[`՝:\-–]*\s*[«\"]?([^\n»\"]+)")
+    if not re.search(r"\d", code):   # no label, or the label is followed by words (a Russian or garbled document)
+        m = CODE_SHAPE.search(tx[:30000]); code = re.sub(r"\s+", "", m.group(1)) if m else ""
+    cust = g(r"Պատվիրատու[ն]?\s*[`՝:]?\s*([^\n]+?)(?:,\s*որը|\n)")
+    if len(cust) > 25 and " " not in cust: cust = ""   # words run together (broken document): the title gives the buyer
+    return dict(code=code,
+                cust=cust,
                 appr=g(r"հաստատված\s+է\s+գնահատող\s+հանձնաժողովի\s*([^\n]+)"),
                 subj=g(r"կնքել\s+([^\n]{0,160}?)\s+պայմանագ"),
                 addr=g(r"Պատվիրատու[ն]?\s*[`՝:]?[^\n]{0,250}?որը\s+գտնվում\s+է\s+([^\n]{3,200}?)\s+հասցեում"))
@@ -254,6 +261,33 @@ def listing(kind):
         p += 1
     return out
 
+# ARMEPS answers "500 Server Error" to some plain downloads from the runner while the same file opens in a browser.
+# Fallbacks, in order: the browser's own path (list page as Referer, prepareAnonymousDownload, then the download) with
+# browser headers; then the same with the real resourceId and no compression. The variant that worked is logged (dl=B/C).
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "hy-AM,hy;q=0.9,en;q=0.8,ru;q=0.7"}
+
+def armeps_file(u, rec):
+    try:
+        return get(u).content
+    except Exception as e:
+        first = str(e)[:80]
+    did = re.search(r"documentId=(\d+)", u).group(1); rid = rec.get("rid", "null")
+    ref = f"https://armeps.am/epps/cft/listContractDocuments.do?resourceId={rid}"
+    for tag, url, extra in (("B", u, {}), ("C", u.replace("resourceId=null", f"resourceId={rid}"), {"Accept-Encoding": "identity"})):
+        try:
+            h = dict(BROWSER, Referer=ref, **extra)
+            S.get(ref, headers=h, timeout=60)
+            S.get(f"https://armeps.am/epps/cft/prepareAnonymousDownload.do?documentId={did}", headers=h, timeout=60)
+            time.sleep(2)
+            r = S.get(url, headers=h, timeout=90)
+            if r.status_code == 200 and r.content:
+                rec.setdefault("dl_variant", []).append(tag); return r.content
+            first += f" | {tag}:{r.status_code}"
+        except Exception as e:
+            first += f" | {tag}:{str(e)[:40]}"
+    raise RuntimeError(first)
+
 def armeps_docs(href):
     rid = re.search(r"resourceId=(\d+)", href).group(1)
     soup = BeautifulSoup(get(f"https://armeps.am/epps/cft/listContractDocuments.do?resourceId={rid}").text, "html.parser")
@@ -287,10 +321,10 @@ def process(item):
             rec["src"] = "eAuction"; files = eauction(href, rec)
         elif "armeps.am" in href:
             rec["src"] = "ARMEPS"
-            docs = sorted(armeps_docs(href), key=lambda d: -score(d[0]))
+            docs = sorted(armeps_docs(href), key=lambda d: -score(d[0])); rec["rid"] = re.search(r"resourceId=(\d+)", href).group(1)
             for name, u in docs:
                 if score(name) <= -50 and not re.search(r"\.(zip|rar)$", name, re.I): continue
-                try: b = get(u).content
+                try: b = armeps_file(u, rec)
                 except Exception as e:
                     rec.setdefault("warn_files", []).append(f"{name}: {str(e)[:80]}"); continue
                 if re.search(r"\.(zip|rar)$", name, re.I): files += [(f"{name}/{n}", x) for n, x in archive_members(b, name)]
@@ -353,5 +387,6 @@ if __name__ == "__main__":
         r["k"] = i; res.append(r)
         print(f"#{i} {r.get('kind')} {r.get('src')} spec={r['spec_len']} brands={len(r['brands'])} price={r.get('price')}/{r.get('price_src','')} {r.get('err','')}"
               + (f" files={len(r.get('files') or [])} code={'yes' if r.get('code') else 'NO'} {it.get('href', '')}" if not r.get("code") else "")
-              + (f" warn={r['warn_files'][0][:120]}" if r.get("warn_files") else ""), file=sys.stderr)
+              + (f" warn={r['warn_files'][0][:160]}" if r.get("warn_files") else "")
+              + (f" dl={','.join(r['dl_variant'])}" if r.get("dl_variant") else ""), file=sys.stderr)
     json.dump(res, open(os.path.join(OUT, "tenders.json"), "w"), ensure_ascii=False, indent=1)

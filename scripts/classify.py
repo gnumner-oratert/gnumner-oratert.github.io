@@ -51,7 +51,7 @@ def subj_of(r):
     return (s[0].upper() + s[1:])[:110] if s else ""
 
 # when no document could be read (not yet uploaded, the site did not answer), the title still has the code and the buyer
-CODE_RE = re.compile(r"([Ա-ՖA-Z0-9][Ա-ՖA-Z0-9\-]*-\s?(?:ԳՀ|ԷԱՃ|ԲՄ|ՀՄԱ)[Ա-Ֆ]*\s?-\s?\d{2,4}/\d{1,4})")
+CODE_RE = re.compile(r"([Ա-ՖA-Z0-9][Ա-ՖA-Z0-9\-]*-\s?(?:ԳՀ|ԷԱՃ|ԲՄ|ՀՄԱ|ՀԲՄ)[Ա-Ֆ]*\s?-\s?\d{2,4}/\d{1,4}[Ա-Ֆ]?)")
 def code_from_title(t):
     m = CODE_RE.search(t or ""); return re.sub(r"\s+", "", m.group(1)) if m else ""
 
