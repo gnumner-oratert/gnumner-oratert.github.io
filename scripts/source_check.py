@@ -15,6 +15,46 @@ MIN_TOTAL = 30   # a normal working day has 100-140 notices
 # public holidays (month, day): nothing is published, so no alarm
 HOLIDAYS = {(1, 1), (1, 2), (1, 6), (1, 28), (3, 8), (4, 24), (5, 1), (5, 9), (5, 28), (7, 5), (9, 21), (12, 31)}
 SOURCES = {"gnumner": "gnumner.minfin.am (հայտարարություններ)", "ARMEPS": "ARMEPS (armeps.am)", "eAuction": "Էլեկտրոնային աճուրդներ"}
+# Announcement sections in gnumner.minfin.am's menu on 25.12.2026. The new procurement law (from 01.01.2027) may add sections
+# (new procedure types, digital store, public offer) or drop the ones we read; then the admins are told every morning
+# until this list and fetch_tenders.py CATS are updated.
+READ_NAMES = {"gnanshman_harcman_haytararutyun_ev_hraver": "Գնանշման հարցում", "bac_mrcuyti_haytararutyun_ev_hraver": "Բաց մրցույթ",
+              "elektronayin_achurdi_haytararutyun_ev_hraver": "Էլեկտրոնային աճուրդ"}
+READ = set(READ_NAMES)
+KNOWN = READ | {
+    "gnumneri_haytararutyunner_", "shrjanakayin-hamadzaynagir", "erkpul_mrcuyti_nakhaorakavorman_haytararutyun",
+    "bac_mrcuyti_nakhaorakavorman_haytararutyun", "gnanshman_harcman_nakhaorakavorman_haytararutyun",
+    "_pak_npatakayin_mrcuyti_nakhaorakavorman_haytararutyun", "pak_parberakan_mrcuyti_nakhaorakavorman_haytararutyun_ev_hraver",
+    "pak_parberakan_mrcuyti_ardyunqum_knqvats_skzbnakan_paymanagrer", "_mek_andzic_gnumneri_katarman_haytararutyun_ev_hraver",
+    "tsragri_irakanacman_grasenyakneri_koghmic_katarvogh_gnumneri_masin_haytararutyunner_ev_hraverner",
+    "paymanagir_knqelu_masin_haytararutyun", "knqvats_paymanagri_masin_haytararutyun", "chkayacats_gnman_yntacakargi_masin_haytararutyunner",
+    "hraverum_katarvats_popokhutyunner", "hraveri_veraberyal_tramadrvats_parzabanumneri_masin_haytararutyun_1",
+    "mayr_ator_s_ejmiatsni_haytararutyunner", "hanrayin_kazmakerputyunneri_koghmic_katarvogh_gnumneri_veraberyal_haytararutyunner",
+    "gnman_gortsyntacneri_kazmakerpman_masin_haytararutyunner", "knqvats_paymanagreri_masin_haytararutyunner",
+    "paymanagir_knqelu_masin_haytararutyunner_1", "hravernerum_katarvats_popokhutyunner_1",
+    "haytararutyun_2018t_verapatrastman_dasyntacneri_veraberyal", "nerkayacvats_boghoqneri_veraberyal_haytararutyunner",
+    "_boghoqarkman_khorhrdi_andamneri_shaheri_bakhman_bacakayutyan_masin_haytararutyunner", "naxavorakavorman_haytararutyunner",
+    "otarerkrya_petutyunneri_koghmic_kazmakerpvogh_gnumner", "gnumneri_hamakargoghneri_vorakavorum1",
+    "gnumneri_hamakargoghneri_orakavorman_qnnutyunneri_zhamanakacuyc_", "gnumneri_hamakargoghneri_orakavorman_qnnutyunneri_harcashar",
+    "gnumneri_hamakargoxneri_vorakavorman_dadavecvacneri_cucak", "gnumneri_gortsyntacnerum_kirarvogh_pastatghteri_orinakeli_dzever",
+    "hanrayin_kazmakerputyunneri_gnumneri_katarman_karger", "elektronain_gnumner"}
+WATCH = re.compile(r"haytararutyun|hraver|mrcuyt|achurd|gnanshm|ofert|offer|khanut|shrjanak|yntacakarg|gnum")
+
+
+def sections():
+    """New announcement sections in the gnumner.minfin.am menu, and sections we read that are gone. None if the page can't be read."""
+    try:
+        r = requests.get("https://gnumner.minfin.am/hy/", timeout=60, headers={"User-Agent": "Mozilla/5.0 (tender-digest)"}); r.raise_for_status()
+    except requests.RequestException as ex:
+        print("source_check menu:", type(ex).__name__, file=sys.stderr); return None
+    found = {}
+    for href, text in re.findall(r'<a[^>]+href="[^"]*/hy/page/([^"/?#]+)/?"[^>]*>(.*?)</a>', r.text, re.S):
+        found.setdefault(href, re.sub(r"<[^>]+>|\s+", " ", text).strip())
+    if len(found) < 50:   # menu not in the page (layout changed or error page): the notice count check still runs
+        print(f"source_check menu: only {len(found)} links found", file=sys.stderr); return None
+    new = {k: v for k, v in found.items() if WATCH.search(k) and k not in KNOWN}
+    gone = sorted(READ - set(found))
+    return new, gone
 
 
 def counts():
@@ -51,10 +91,24 @@ def alert(msg, subject):
     print(f"source_check: alert sent -> {len(emails)} e-mail(s), {len(chats)} chat(s)")
 
 
+def menu_alert():
+    res = sections()
+    if not res: return
+    new, gone = res
+    print("source_check menu: new", list(new), "gone", gone)
+    if not (new or gone): return
+    lines = ["⚠️ GnumnerAI: gnumner.minfin.am-ի ընտրացանկում փոփոխություն կա (հնարավոր է՝ նոր օրենքի պատճառով)։"]
+    if gone: lines.append("Անհետացել են այն բաժինները, որոնցից կարդում ենք հայտարարությունները՝ " + ", ".join(READ_NAMES[g] for g in gone) + "։ Ծանուցումները կարող են դադարել։")
+    if new: lines.append("Նոր բաժիններ՝\n" + "\n".join(f"• {v or k} — https://gnumner.minfin.am/hy/page/{k}/" for k, v in new.items()))
+    lines.append("Պետք է ստուգել և, անհրաժեշտության դեպքում, ավելացնել դրանք fetch_tenders.py-ում (CATS) և source_check.py-ում (KNOWN)։")
+    alert("\n".join(lines), "⚠️ GnumnerAI: gnumner.minfin.am-ի բաժինները փոխվել են")
+
+
 def main():
     d = dt.date.fromisoformat(DAY)
     total, c = counts()
     print("source_check", DAY, total, c)
+    menu_alert()   # every morning, also on weekends: the menu can change any day
     if d.weekday() >= 5 or (d.month, d.day) in HOLIDAYS:
         print("weekend/holiday - not checked"); return 0
     empty = [SOURCES[k] for k, n in c.items() if n == 0]
