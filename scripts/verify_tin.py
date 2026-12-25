@@ -4,7 +4,7 @@
 For every subscriber with tin_status = 'pending':
   ok        the register has a company with this ՀՎՀՀ and its name resembles the one entered
   mismatch  the ՀՎՀՀ exists but the name differs (allowed; shown to the admin)
-  notfound  no company with this ՀՎՀՀ (alerts stop until the admin confirms, e.g. for a sole trader / ԱՁ)
+  notfound  no company with this ՀՎՀՀ (often a sole trader / ԱՁ): alerts continue, the admins see it in the sign-up message
 Network errors leave the status 'pending' for the next run.
 
 Environment: SUPABASE_URL, SUPABASE_SERVICE_KEY
@@ -76,8 +76,9 @@ def main():
     if not (SB and SKEY):
         print("verify_tin: secrets not set - skipped"); return 0
     H = {"apikey": SKEY, "Authorization": f"Bearer {SKEY}"}
-    rows = requests.get(f"{SB}/rest/v1/subscribers?select=id,tin,company&tin_status=eq.pending&limit=40", headers=H, timeout=30).json()
-    done = 0
+    rows = requests.get(f"{SB}/rest/v1/subscribers?select=id,tin,company,email,phone,plan,admin_notified&tin_status=eq.pending&limit=40",
+                        headers=H, timeout=30).json()
+    done, late = 0, []
     for r in rows:
         status, name = lookup(r.get("tin", ""))
         if status is None:
@@ -87,7 +88,18 @@ def main():
         requests.patch(f"{SB}/rest/v1/subscribers?id=eq.{r['id']}", headers=H, timeout=30,
                        json={"tin_status": status, "registry_name": name, "tin_checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         done += 1
+        # a ՀՎՀՀ added or changed on «Իմ էջ» after the sign-up message: tell the admins (new sign-ups get it in that message)
+        if status == "notfound" and r.get("admin_notified"): late.append(r)
         time.sleep(1)
+    for r in late:
+        try:
+            import new_signups as NS
+            NS.send_admins(f"ՀՎՀՀ-ն չգտնվեց ռեգիստրում՝ {r.get('company') or r.get('email')}", [
+                ("Կազմակերպություն / անուն", r.get("company") or "—"), ("ՀՎՀՀ", r.get("tin") or "—"),
+                ("Էլ. փոստ", r.get("email") or "—"), ("Հեռախոս", r.get("phone") or "—"), ("Փաթեթ", NS.PLAN.get(r.get("plan"), r.get("plan") or "")),
+                ("Նշում", "ՀՎՀՀ-ն ավելացվել կամ փոխվել է «Իմ էջ»-ում։ Ծանուցումները շարունակվում են։ Եթե ՀՎՀՀ-ն ճիշտ է (օրինակ՝ ԱՁ), ադմին էջում սեղմեք «ՀՎՀՀ-ն ճիշտ է»։")])
+        except Exception as ex:   # the check itself is done; a failed message must not stop the workflow
+            print("verify_tin: admin message failed:", ex, file=sys.stderr)
     print(f"verify_tin: {done}/{len(rows)} checked")
     return 0
 

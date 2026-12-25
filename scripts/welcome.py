@@ -40,7 +40,7 @@ T = {
         daily_acc="Կստանաք Ձեր ընտրած ոլորտների օրենսդրական փոփոխությունները՝ ընդունվելուց կարճ ժամանակ անց։",
         open="Բաց մրցույթներ Ձեր ոլորտում, որոնց հայտերը դեռ ընդունվում են", open_w="Վերջին օրերի նշված հայտարարություններ, որոնց հայտերը դեռ ընդունվում են",
         now="Ինչ անել հիմա",
-        s1="Լրացրեք պրոֆիլը՝ 1 րոպե", s1t="Կազմակերպություն, ՀՎՀՀ և մարզեր, որ ստանաք միայն Ձեզ հարմար մրցույթները։", s1t_acc="Կազմակերպություն և ՀՎՀՀ։", s1b="Բացել իմ էջը",
+        s1="Ընտրեք Ձեր մարզերը", s1t="Եթե աշխատում եք միայն որոշ մարզերում, նշեք դրանք «Իմ էջը» → «Կարգավորումներ»-ում։ Այլապես կստանաք ամբողջ Հայաստանի մրցույթները։", s1b="Ընտրել մարզերը",
         s2="Միացրեք Telegram-ը", s2t="Ծանուցումները կգան նաև հեռախոսին։ Սեղմեք կոճակը, ապա Telegram-ում՝ «Start»։", s2b="Միացնել Telegram",
         s3="Եթե այս նամակը գտաք «Սպամ»-ում, սեղմեք «Սպամ չէ»", s3t="Այդպես մեր հաջորդ նամակները կգան «Մուտքային» թղթապանակ։ Կարող եք նաև info@gnumnerai.am-ը ավելացնել Ձեր կոնտակտներում։",
         q="Հարցեր ունե՞ք։ Պատասխանեք այս նամակին կամ գրեք մեր կայքի չաթում։",
@@ -55,7 +55,7 @@ T = {
         daily_acc="Вы будете получать изменения законодательства по выбранным темам вскоре после их принятия.",
         open="Открытые тендеры в Вашей отрасли, заявки на которые ещё принимаются", open_w="Отмеченные объявления последних дней, заявки на которые ещё принимаются",
         now="Что сделать сейчас",
-        s1="Заполните профиль за 1 минуту", s1t="Организация, ИНН (ՀՎՀՀ) и регионы — чтобы получать только подходящие Вам тендеры.", s1t_acc="Организация и ИНН (ՀՎՀՀ).", s1b="Открыть личный кабинет",
+        s1="Выберите свои регионы", s1t="Если Вы работаете только в некоторых регионах, отметьте их в личном кабинете → «Настройки». Иначе будут приходить тендеры по всей Армении.", s1b="Выбрать регионы",
         s2="Подключите Telegram", s2t="Уведомления будут приходить и на телефон. Нажмите кнопку, затем в Telegram — «Start».", s2b="Подключить Telegram",
         s3="Если это письмо оказалось в «Спаме», нажмите «Не спам»", s3t="Тогда следующие письма будут приходить во «Входящие». Можно также добавить info@gnumnerai.am в контакты.",
         q="Есть вопросы? Ответьте на это письмо или напишите в чат на нашем сайте.",
@@ -70,7 +70,7 @@ T = {
         daily_acc="You will receive legislative changes on your chosen topics soon after they are adopted.",
         open="Open tenders in your industry that still accept bids", open_w="Recently flagged notices that still accept bids",
         now="What to do now",
-        s1="Complete your profile in 1 minute", s1t="Organisation, tax ID (ՀՎՀՀ) and regions, so you receive only the tenders that suit you.", s1t_acc="Organisation and tax ID (ՀՎՀՀ).", s1b="Open my account",
+        s1="Choose your regions", s1t="If you work only in some regions, tick them in My account → Settings. Otherwise you receive tenders from all of Armenia.", s1b="Choose regions",
         s2="Connect Telegram", s2t="Alerts will also reach your phone. Press the button, then «Start» in Telegram.", s2b="Connect Telegram",
         s3="If you found this e-mail in Spam, mark it «Not spam»", s3t="Then our next e-mails will arrive in your Inbox. You can also add info@gnumnerai.am to your contacts.",
         q="Questions? Reply to this e-mail or write in the chat on our site.",
@@ -126,8 +126,9 @@ def render(s, notices):
         return f'<tr>{num(i)}<td style="vertical-align:top;padding:2px 0 14px;font-size:14.5px;line-height:1.5"><b>{title}</b><br><span style="color:{MUTE}">{text}</span>{link}</td></tr>'
 
     steps, i = [], 1
-    steps.append(step(i, e(L["s1"]), e(L["s1t_acc"] if acc else L["s1t"]),
-                      f'<div style="margin-top:6px"><a href="{account}" style="color:{V};font-weight:700;text-decoration:none">{e(L["s1b"])} →</a></div>')); i += 1
+    if not acc:   # «Հաշվապահ» gets legal changes only: no regions to choose
+        steps.append(step(i, e(L["s1"]), e(L["s1t"]),
+                          f'<div style="margin-top:6px"><a href="{account}#regBox" style="color:{V};font-weight:700;text-decoration:none">{e(L["s1b"])} →</a></div>')); i += 1
     tg = f"https://t.me/{BOT}?start={s['tg_token']}" if s.get("tg_token") and not s.get("telegram_chat_id") else ""
     if tg:
         steps.append(step(i, e(L["s2"]), e(L["s2t"]),
@@ -157,7 +158,8 @@ def render(s, notices):
         for t in picks:
             text += ["", f"• {t.get(f'subj_{lang}') or t.get('subj')}", f"  {t.get('cust')}" + (f" · {N.reg(t, lang)}" if N.reg(t, lang) else ""),
                      f"  {N.tr('dl', lang)} {t.get('dl')}", f"  {t.get('url')}"]
-    text += ["", L["now"], "", f"1. {L['s1']}", f"   {account}"] + ([f"2. {L['s2']}", f"   {tg}"] if tg else []) + [f"{3 if tg else 2}. {L['s3']}",
+    lines = ([(L["s1"], account + "#regBox")] if not acc else []) + ([(L["s2"], tg)] if tg else []) + [(L["s3"], "")]
+    text += ["", L["now"], ""] + [x for n, (t, u) in enumerate(lines, 1) for x in ([f"{n}. {t}"] + ([f"   {u}"] if u else []))] + [
              "", L["q"], "", L["bye"][0], L["bye"][1].format(b=b), f"gnumnerai.am · {PHONE}"]
     unsub = f"{N.site(lang)}/unsub.html?t={s.get('unsub_token', '')}"
     return subject, body, "\n".join(text), unsub, len(picks)

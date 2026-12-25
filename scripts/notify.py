@@ -382,7 +382,7 @@ def effective(s):
     if s.get("status") == "paused": return "paused"
     if s.get("paid_until") and s["paid_until"] >= t: return "active"
     if not s.get("paid_until") and (s.get("trial_until") or "") >= t:
-        return "blocked" if s.get("tin_status") == "notfound" else "trial"   # ՀՎՀՀ not in the state register
+        return "trial"   # a ՀՎՀՀ missing from the state register (often a sole trader / ԱՁ) no longer stops the trial; the admins see it
     return "expired"
 
 

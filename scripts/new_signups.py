@@ -48,6 +48,39 @@ def lines(s):
     return [(k, v) for k, v in out if v]
 
 
+def admin_targets():
+    """The admins' e-mail addresses and Telegram chats (ADMIN_EMAIL, when set, replaces the admins' login addresses)."""
+    admins = [a["user_id"] for a in get("admins?select=user_id")]
+    rec = get("subscribers?select=email,telegram_chat_id&id=in.(" + ",".join(admins) + ")") if admins else []
+    emails = sorted(set(EXTRA)) if EXTRA else sorted({r["email"] for r in rec if r.get("email")})
+    return emails, [r["telegram_chat_id"] for r in rec if r.get("telegram_chat_id")]
+
+
+def send_admins(title, rows, warn="⚠️ "):
+    """One e-mail and one Telegram message to the admins (used by verify_tin.py). True if everything went out."""
+    emails, chats = admin_targets()
+    m = re.match(r"\s*(.*?)\s*<([^>]+)>", MAIL_FROM)
+    sender = {"name": BRAND, "email": m.group(2) if m else MAIL_FROM}
+    admin_url = f"{SITE}/admin.html" if SITE else ""
+    ok = True
+    if emails and BREVO:
+        trs = "".join(f'<tr><td style="padding:4px 12px 4px 0;color:#4a5672">{html.escape(k)}</td><td style="padding:4px 0"><b>{html.escape(str(v))}</b></td></tr>' for k, v in rows)
+        body = (f'<div style="font-family:Arial,sans-serif;color:#14213d;max-width:560px"><h2 style="margin:0 0 10px">{html.escape(title)}</h2><table>{trs}</table>'
+                + (f'<p><a href="{admin_url}">Բացել ադմին էջը</a></p>' if admin_url else "") + "</div>")
+        text = title + "\n" + "\n".join(f"{k}: {v}" for k, v in rows) + (f"\n\n{admin_url}" if admin_url else "")
+        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"},
+                          json={"sender": sender, "to": [{"email": x} for x in emails], "subject": f"{warn}{BRAND}: {title}", "htmlContent": body, "textContent": text})
+        if r.status_code >= 300: print("brevo", r.status_code, r.text[:200], file=sys.stderr); ok = False
+    if chats and TG:
+        msg = (f"{warn}<b>{html.escape(title)}</b>\n" + "\n".join(f"{html.escape(k)}: <b>{html.escape(str(v))}</b>" for k, v in rows)
+               + (f'\n<a href="{admin_url}">Ադմին էջ</a>' if admin_url else ""))
+        for c in chats:
+            r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=30,
+                              json={"chat_id": c, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True})
+            if r.status_code >= 300: print("telegram", r.status_code, r.text[:200], file=sys.stderr); ok = False
+    return ok
+
+
 def main():
     if not (SB and SKEY):
         print("new_signups: secrets not set - skipped"); return 0
