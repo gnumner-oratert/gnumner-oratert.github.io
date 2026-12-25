@@ -1,0 +1,28 @@
+name: One-off - ask short-form sign-ups to complete their profile
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = admins only, send = the subscribers"
+        required: true
+        default: test
+        type: choice
+        options: [test, send]
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      BRAND: ${{ vars.BRAND }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python3 scripts/profile_reminder.py ${{ inputs.mode }}
