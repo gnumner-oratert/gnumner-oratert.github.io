@@ -1,0 +1,31 @@
+name: Admin messages (Telegram, e-mail) and bot replies
+
+# Started by the database right after an admin presses «Ուղարկել» on admin.html (admin_send_message) or a subscriber replies
+# to the bot (tg_replies); the schedule only picks up anything a lost start left behind. See scripts/admin_msg.py.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "13,43 * * * *"
+
+concurrency:
+  group: admin-msg         # one run at a time; a run sends everything queued, so a waiting start is enough
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      BRAND: ${{ vars.BRAND }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - name: Send queued admin messages (Telegram, e-mail), tell the admins about replies
+        run: python3 scripts/admin_msg.py
