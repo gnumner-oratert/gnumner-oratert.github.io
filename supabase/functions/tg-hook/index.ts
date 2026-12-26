@@ -1,7 +1,9 @@
 // Telegram webhook: the bot's messages arrive here the moment they are sent, so "Start" from the sign-up page or the
 // account page links the chat within seconds instead of waiting for the next GitHub run of scripts/tg_link.py.
 // Same rules and texts as tg_link.py: "/start <tg_token>" links the chat, "/stop" unlinks it, a bare "/start" says hello
-// (or, to a chat that is already connected, that it is connected).
+// (or, to a chat that is already connected, that it is connected). Anything else a connected subscriber writes (a reply to
+// an admin's message, e.g. «այո») is kept in tg_replies for admin.html and gets a short "passed to the team" answer; the
+// table's trigger starts the GitHub run that tells the admins (v10e-admin-messages.sql). Other commands and strangers: no answer.
 // The answer goes back in the webhook response itself (Telegram then sends it), so this function needs no bot token.
 // Telegram signs every call with the secret_token tg_link.py chose (app_secrets.tg_hook_secret); anything else gets 401.
 // tg_link.py turns the webhook on only after this function answers, and turns it off again if deliveries keep failing.
@@ -34,6 +36,11 @@ const MSG = {
   hello: "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n" +
     "Здравствуйте! Это бот {b}. Чтобы подключиться, откройте личный кабинет на сайте и нажмите «Подключить Telegram».\n" +
     "Hi! This is the {b} bot. To connect, open your account on the site and click \"Connect Telegram\".",
+  thanks: {
+    hy: "Շնորհակալություն։ Ձեր հաղորդագրությունը փոխանցվեց {b}-ի թիմին։",
+    ru: "Спасибо! Ваше сообщение передано команде {b}.",
+    en: "Thank you! Your message has been passed to the {b} team.",
+  } as Record<string, string>,
 };
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -73,7 +80,7 @@ Deno.serve(async (req) => {
   const want = await hookSecret();
   if (!want || !same(req.headers.get("x-telegram-bot-api-secret-token") || "", want)) return new Response("forbidden", { status: 401 });
 
-  let u: { message?: { chat?: { id?: number; type?: string }; text?: string } } = {};
+  let u: { message?: { chat?: { id?: number; type?: string }; text?: string; caption?: string } } = {};
   try { u = await req.json(); } catch { return done(); }
   const m = u.message || {};
   const chat = m.chat?.id;
@@ -98,5 +105,13 @@ Deno.serve(async (req) => {
     if (data && data.length) { const l = lang(data); return reply(chat, MSG.linked[l].replace("{b}", BRAND), l); }
     return reply(chat, MSG.hello.replaceAll("{b}", BRAND));
   }
-  return done();
+  if (text.startsWith("/")) return done();
+  const { data: subs, error } = await sb.from("subscribers").select("id,lang").eq("telegram_chat_id", chat)
+    .order("created_at", { ascending: false }).limit(1);
+  if (error) return fail();
+  if (!subs || !subs.length) return done();
+  const body = (text || (m.caption || "").trim() || "(առանց տեքստի՝ նկար, ֆայլ կամ սթիքեր)").slice(0, 4000);
+  const { error: e2 } = await sb.from("tg_replies").insert({ subscriber_id: subs[0].id, chat_id: chat, body });
+  if (e2) return fail();
+  return reply(chat, MSG.thanks[lang(subs)].replace("{b}", BRAND));
 });
