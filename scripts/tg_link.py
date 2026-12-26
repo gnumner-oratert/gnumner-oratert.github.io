@@ -48,6 +48,9 @@ MSG = {
     "hello": "Բարև։ Սա {b}-ի բոտն է։ Միացնելու համար բացեք Ձեր էջը կայքում և սեղմեք «Միացնել Telegram»։\n"
              "Здравствуйте! Это бот {b}. Чтобы подключиться, откройте личный кабинет на сайте и нажмите «Подключить Telegram».\n"
              "Hi! This is the {b} bot. To connect, open your account on the site and click \"Connect Telegram\".",
+    "thanks": {"hy": "Շնորհակալություն։ Ձեր հաղորդագրությունը փոխանցվեց {b}-ի թիմին։",
+               "ru": "Спасибо! Ваше сообщение передано команде {b}.",
+               "en": "Thank you! Your message has been passed to the {b} team."},
 }
 
 
@@ -172,6 +175,15 @@ def main():
                 lang = rows[0].get("lang") if rows[0].get("lang") in ("hy", "ru", "en") else "hy"
                 say(chat, MSG["linked"][lang].format(b=BRAND), lang)
             else: say(chat, MSG["hello"].format(b=BRAND))
+        elif not text.startswith("/") and m.get("chat", {}).get("type") == "private":   # a reply to us: same as tg-hook
+            r = requests.get(f"{SB}/rest/v1/subscribers?telegram_chat_id=eq.{chat}&select=id,lang&order=created_at.desc&limit=1", headers=H, timeout=30)
+            rows = r.json() if r.ok else []
+            if rows:
+                body = (text or (m.get("caption") or "").strip() or "(առանց տեքստի՝ նկար, ֆայլ կամ սթիքեր)")[:4000]
+                ins = requests.post(f"{SB}/rest/v1/tg_replies", json={"subscriber_id": rows[0]["id"], "chat_id": chat, "body": body}, headers=H, timeout=30)
+                lang = rows[0].get("lang") if rows[0].get("lang") in ("hy", "ru", "en") else "hy"
+                if ins.ok: say(chat, MSG["thanks"][lang].format(b=BRAND))
+                else: print("tg_link: reply not saved:", ins.status_code, ins.text[:150])
     if last is not None:  # mark processed
         TGS.get(f"https://api.telegram.org/bot{TG}/getUpdates", params={"offset": last + 1, "timeout": 0}, timeout=60)
     print("tg_link:", len(ups), "updates")
