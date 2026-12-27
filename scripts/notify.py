@@ -1186,7 +1186,10 @@ def main():
             else: cok = False
         if copies and cok: okch.append("copy")
         chan = ("✉️" if s.get("email_on", True) else "") + ("📲" if s.get("telegram_chat_id") and TG and str(s["telegram_chat_id"]) not in TG_GONE else "")
-        log.append((s, "sent" if ok else "failed", n, chan))
+        # what came besides new notices, so a "0 notices" line in the admin report shows why a message still went out
+        extra = ", ".join(x for x in (f"{len(rem)} հիշեցում" if rem else "", f"{len(mine_p)} մասնավոր" if mine_p else "",
+                                      f"{len(alerts)} գործընկերոջ ծանուցում" if alerts else "") if x)
+        log.append((s, "sent" if ok else "failed", n, chan, extra))
         if DRY or TEST: continue
         tried = new_keys | set((pend or {}).get("keys") or [])
         if ok:
@@ -1341,7 +1344,7 @@ def admin_report(log, stats, notices, subs):
     if stats.get("retry_run"):
         rows.append(("info", "Պահուստային հավաք. նորից ուղարկվել են միայն առավոտյան չհասած ծանուցումները"))
     rows.append(("ok", f"Ծանուցում ստացել է՝ {len(sent)} բաժանորդ (էլ. փոստ՝ {sum('✉️' in x[3] for x in sent)}, Telegram՝ {sum('📲' in x[3] for x in sent)})"))
-    rows += [("li", f"{name(x[0])} — {x[2]} հայտ. {x[3]}") for x in sent[:30]]
+    rows += [("li", f"{name(x[0])} — {x[2]} հայտ.{', ' + x[4] if len(x) > 4 and x[4] else ''} {x[3]}") for x in sent[:30]]
     dd = dt.date.fromisoformat(DAY[:10])
     rows.append(("info", f"{MON['hy'][dd.month - 1].capitalize()} {dd.day}-ի հայտարարություններ՝ {len(notices)}, որից խտրական բնութագրով՝ {flagged}" + (f", ուշադրության կետերով՝ {warned}" if warned else "")))
     if by.get("empty"): rows.append(("info", f"Նոր բան չկար իրենց ոլորտներում (չի ուղարկվել)՝ {len(by['empty'])}. " + ", ".join(name(x[0]) for x in by["empty"][:15])))
