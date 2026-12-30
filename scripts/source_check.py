@@ -38,6 +38,11 @@ KNOWN = READ | {
     "gnumneri_hamakargoghneri_orakavorman_qnnutyunneri_zhamanakacuyc_", "gnumneri_hamakargoghneri_orakavorman_qnnutyunneri_harcashar",
     "gnumneri_hamakargoxneri_vorakavorman_dadavecvacneri_cucak", "gnumneri_gortsyntacnerum_kirarvogh_pastatghteri_orinakeli_dzever",
     "hanrayin_kazmakerputyunneri_gnumneri_katarman_karger", "elektronain_gnumner"}
+# «Հրապարակային օֆերտա» (new law), added to the menu on 30.12.2026: one section per buyer type, each with market-research
+# minutes, documents confirming the chosen offer and the transactions made. These publish results, not invitations to bid,
+# so they are not read; listed here (with their sub-pages) so the morning alert does not repeat.
+KNOWN |= {f"hraparakayin-oferta-{b}{s}" for b in ("hanrayin", "teghakan", "kazmakerputyunner", "himnadramner")
+          for s in ("", "-ardzanagrutyunner", "-pastatghter", "-gortsarqner")}
 WATCH = re.compile(r"haytararutyun|hraver|mrcuyt|achurd|gnanshm|ofert|offer|khanut|shrjanak|yntacakarg|gnum")
 
 
