@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       const r = row as { id: number; order_id: number };
       const d = await bank("InitPayment", {
         ClientID: CID, Username: USR, Password: PWD, Amount: TEST_AMOUNT, OrderID: r.order_id, Currency: "051",
-        BackURL: `${SITE}${PATH[lang]}/account.html`, Description: `GnumnerAI, պատվեր ${r.order_id}`, Opaque: String(r.id),
+        BackURL: `${SITE}${PATH[lang]}/account.html`, Description: `GnumnerAI #${r.order_id}`, Opaque: String(r.id),   // Latin only: the bank page shows Armenian as ????
       });
       const pid = s(d.PaymentID);
       if (s(d.ResponseCode) !== "1" || !pid) {
