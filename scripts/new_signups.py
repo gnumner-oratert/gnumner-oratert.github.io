@@ -9,7 +9,7 @@ shows whether the ՀՎՀՀ was found in the state register. Recipients are the u
 Environment: SUPABASE_URL, SUPABASE_SERVICE_KEY, BREVO_API_KEY, MAIL_FROM, TELEGRAM_BOT_TOKEN,
              SITE_URL, BRAND, ADMIN_EMAIL (optional, comma-separated)
 """
-import html, os, re, sys
+import html, os, re, sys, time
 import requests
 
 SB = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -32,6 +32,33 @@ LANG = {"hy": "հայերեն", "ru": "ռուսերեն", "en": "անգլերե�
 
 def get(path):
     r = requests.get(f"{SB}/rest/v1/{path}", headers=H, timeout=30); r.raise_for_status(); return r.json()
+
+
+def tg_send(chat, msg):
+    """One Telegram message; a dropped connection is tried once more after a few seconds instead of stopping the run.
+    True if Telegram accepted it."""
+    for attempt in (1, 2):
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=30,
+                              json={"chat_id": chat, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True})
+        except requests.RequestException as e:
+            print(f"telegram: {type(e).__name__} (attempt {attempt})", file=sys.stderr)
+            if attempt == 1:
+                time.sleep(5); continue
+            return False
+        if r.status_code >= 300: print("telegram", r.status_code, r.text[:200], file=sys.stderr); return False
+        return True
+    return False
+
+
+def brevo_send(payload):
+    """One e-mail through Brevo; a network error is reported, not raised. True if Brevo accepted it."""
+    try:
+        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"}, json=payload)
+    except requests.RequestException as e:
+        print(f"brevo: {type(e).__name__}", file=sys.stderr); return False
+    if r.status_code >= 300: print("brevo", r.status_code, r.text[:200], file=sys.stderr); return False
+    return True
 
 
 def lines(s):
@@ -68,16 +95,13 @@ def send_admins(title, rows, warn="⚠️ "):
         body = (f'<div style="font-family:Arial,sans-serif;color:#14213d;max-width:560px"><h2 style="margin:0 0 10px">{html.escape(title)}</h2><table>{trs}</table>'
                 + (f'<p><a href="{admin_url}">Բացել ադմին էջը</a></p>' if admin_url else "") + "</div>")
         text = title + "\n" + "\n".join(f"{k}: {v}" for k, v in rows) + (f"\n\n{admin_url}" if admin_url else "")
-        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"},
-                          json={"sender": sender, "to": [{"email": x} for x in emails], "subject": f"{warn}{BRAND}: {title}", "htmlContent": body, "textContent": text})
-        if r.status_code >= 300: print("brevo", r.status_code, r.text[:200], file=sys.stderr); ok = False
+        if not brevo_send({"sender": sender, "to": [{"email": x} for x in emails], "subject": f"{warn}{BRAND}: {title}", "htmlContent": body, "textContent": text}):
+            ok = False
     if chats and TG:
         msg = (f"{warn}<b>{html.escape(title)}</b>\n" + "\n".join(f"{html.escape(k)}: <b>{html.escape(str(v))}</b>" for k, v in rows)
                + (f'\n<a href="{admin_url}">Ադմին էջ</a>' if admin_url else ""))
         for c in chats:
-            r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=30,
-                              json={"chat_id": c, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True})
-            if r.status_code >= 300: print("telegram", r.status_code, r.text[:200], file=sys.stderr); ok = False
+            if not tg_send(c, msg): ok = False
     return ok
 
 
@@ -107,17 +131,14 @@ def main():
                     f'<p style="color:#4a5672">Ընդհանուր բաժանորդներ՝ {total}.'
                     + (f' <a href="{admin_url}">Բացել ադմին էջը</a>' if admin_url else "") + "</p></div>")
             text = f"Նոր բաժանորդ՝ {who}\n" + "\n".join(f"{k}: {v}" for k, v in L) + (f"\n\n{admin_url}" if admin_url else "")
-            r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=60, headers={"api-key": BREVO, "accept": "application/json"},
-                              json={"sender": sender, "to": [{"email": x} for x in emails], "subject": f"{warn}{BRAND}: նոր բաժանորդ՝ {who}",
-                                    "htmlContent": body, "textContent": text})
-            if r.status_code >= 300: print("brevo", r.status_code, r.text[:200], file=sys.stderr); ok = False
+            if not brevo_send({"sender": sender, "to": [{"email": x} for x in emails], "subject": f"{warn}{BRAND}: նոր բաժանորդ՝ {who}",
+                               "htmlContent": body, "textContent": text}):
+                ok = False
         if chats and TG:
             msg = (f"{warn}<b>Նոր բաժանորդ՝ {html.escape(who)}</b>\n" + "\n".join(f"{html.escape(k)}: <b>{html.escape(str(v))}</b>" for k, v in L)
                    + f"\nԸնդհանուր՝ {total}" + (f'\n<a href="{admin_url}">Ադմին էջ</a>' if admin_url else ""))
             for c in chats:
-                r = requests.post(f"https://api.telegram.org/bot{TG}/sendMessage", timeout=30,
-                                  json={"chat_id": c, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True})
-                if r.status_code >= 300: print("telegram", r.status_code, r.text[:200], file=sys.stderr); ok = False
+                if not tg_send(c, msg): ok = False
         if ok or not (emails or chats):
             requests.patch(f"{SB}/rest/v1/subscribers?id=eq.{s['id']}", headers=H, timeout=30, json={"admin_notified": True}).raise_for_status()
     print(f"new_signups: {len(new)} announced to {len(emails)} e-mail(s), {len(chats)} chat(s)")
