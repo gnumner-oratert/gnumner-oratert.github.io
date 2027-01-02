@@ -997,7 +997,13 @@ def main():
     # The morning send is started at 07:35 by Supabase (pg_cron); GitHub's own 07:41 schedule often starts
     # 1-2 hours late and is only a backup: if alerts for this day already went out, it sends nothing new.
     # It only retries what the morning run failed to deliver, and only on the channels that missed it.
-    retry_only = os.environ.get("GITHUB_EVENT_NAME") == "schedule" and bool(sent or retry) and not (TEST or DRY)
+    # A quiet day (no notices) leaves no rows in sends, so the backup run also checks the mark the morning run
+    # leaves in app_config (notify_done_day); without it the "nothing today" notes and the admin report went out twice.
+    done = False
+    if not (TEST or DRY):
+        try: done = any(r.get("value") == DAY for r in sb_get("app_config?select=value&key=eq.notify_done_day"))
+        except Exception as ex: print("notify_done_day:", ex, file=sys.stderr)
+    retry_only = os.environ.get("GITHUB_EVENT_NAME") == "schedule" and bool(sent or retry or done) and not (TEST or DRY)
     if retry_only and not retry:
         print("notify", DAY, "- already sent by the morning run, backup run skipped"); return 0
     if retry_only:
@@ -1205,6 +1211,9 @@ def main():
                 got[ch] = got.get(ch, set()) | (ch_keys(todo[ch]) if ch in todo else new_keys)
             retry_put(s["id"], {"got": {k: sorted(v) for k, v in got.items()}, "keys": sorted(tried)})
         time.sleep(0.3)
+    if not (DRY or TEST or retry_only):   # the mark the backup run looks for (see above)
+        try: sb_post("app_config", {"key": "notify_done_day", "value": DAY, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+        except Exception as ex: print("notify_done_day:", ex, file=sys.stderr)
     if legal_all and not TEST:
         stats["legal"] = send_legal(subs, clients, legal_all, deliver, retry, only_pending=retry_only)
     if retry_only: stats["retry_run"] = True
